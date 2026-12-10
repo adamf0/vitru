@@ -4,11 +4,11 @@ import "testing"
 
 func TestParseArgs_UserExamples(t *testing.T) {
 	t.Run("arch init with project", func(t *testing.T) {
-		opts, err := ParseArgs([]string{"init", "--arch=modular,cqrs,ddd", "--project=UnpakSiamida"})
+		opts, err := ParseArgs([]string{"init", "--arch=modular,cqrs,ddd", "--project=example.com/myapp"})
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
-		if opts.Command != "init" || opts.Arch != "modular,cqrs,ddd" || opts.Project != "UnpakSiamida" {
+		if opts.Command != "init" || opts.Arch != "modular,cqrs,ddd" || opts.Project != "example.com/myapp" {
 			t.Fatalf("unexpected opts: %+v", opts)
 		}
 	})

@@ -27,7 +27,7 @@ func buildTestBinary(t *testing.T) string {
 func TestCLI_EndToEnd_UserWorkflow(t *testing.T) {
 	binPath := buildTestBinary(t)
 
-	projDir := filepath.Join(t.TempDir(), "UnpakSiamida")
+	projDir := filepath.Join(t.TempDir(), "myapp")
 	if err := os.MkdirAll(projDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestCLI_EndToEnd_UserWorkflow(t *testing.T) {
 	}
 
 	// Exact workflow using explicit `init` + standalone `--module=...` skeleton
-	runCLI("init", "--arch=modular,cqrs,ddd", "--project=UnpakSiamida")
+	runCLI("init", "--arch=modular,cqrs,ddd", "--project=example.com/myapp")
 	runCLI("--module=jenisfile")
 	runCLI("--module=jenisfile", "--create-domain", "JenisFile", "attribute=nama:string,deskripsi:string")
 	runCLI("--module=jenisfile", "--create-repo=JenisFile", "--domain=JenisFile", "--init=crud")
@@ -60,7 +60,7 @@ func TestCLI_EndToEnd_UserWorkflow(t *testing.T) {
 	runCLI("--module=health", "--create-presentation=http,cmd")
 
 	statusOut := runCLI("status")
-	for _, want := range []string{"UnpakSiamida", "modular,cqrs,ddd", "jenisfile", "user", "health"} {
+	for _, want := range []string{"example.com/myapp", "modular,cqrs,ddd", "jenisfile", "user", "health"} {
 		if !strings.Contains(statusOut, want) {
 			t.Fatalf("status output missing %q:\n%s", want, statusOut)
 		}

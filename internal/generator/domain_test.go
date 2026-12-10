@@ -29,7 +29,7 @@ func TestParseAttributes(t *testing.T) {
 func TestCreateDomain_ModularCQRSDDD_And_Clean(t *testing.T) {
 	t.Run("modular,cqrs,ddd", func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "app")
-		if _, err := InitProject(InitOptions{Dir: dir, Arch: "modular,cqrs,ddd", Project: "UnpakSiamida"}); err != nil {
+		if _, err := InitProject(InitOptions{Dir: dir, Arch: "modular,cqrs,ddd", Project: "example.com/myapp"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := CreateDomain(DomainOptions{

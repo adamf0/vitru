@@ -141,8 +141,8 @@ Setelah berjalan, buka `http://localhost:8080/swagger` untuk Swagger UI (atau `h
 ### Cara 2: Mode Flag Langsung (Cocok untuk Script / CI)
 
 ```bash
-mkdir UnpakSiamida && cd UnpakSiamida
-vitru init --arch=modular,cqrs,ddd --http=stdlib --project=UnpakSiamida
+mkdir myapp && cd myapp
+vitru init --arch=modular,cqrs,ddd --http=stdlib --project=example.com/myapp
 vitru --module=jenisfile --create-domain JenisFile attribute=nama:string,ukuran:int
 vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile --init=crud
 vitru --module=jenisfile --create-presentation=http,cmd
@@ -238,10 +238,10 @@ vitru init --arch=microkernel,hexagonal,event-driven
 vitru init
 
 # Non-interaktif
-vitru init --arch=modular,cqrs,ddd --http=fiber --project=UnpakSiamida [--dir=./UnpakSiamida]
+vitru init --arch=modular,cqrs,ddd --http=fiber --project=example.com/myapp [--dir=./myapp]
 
 # Shorthand tanpa kata `init` (non-interaktif)
-vitru --arch=modular,cqrs,ddd --project=UnpakSiamida
+vitru --arch=modular,cqrs,ddd --project=example.com/myapp
 ```
 
 Menghasilkan:
@@ -450,7 +450,7 @@ vitru status
 Contoh output:
 
 ```text
-Project   : UnpakSiamida
+Project   : example.com/myapp
 Arch      : modular,cqrs,ddd (topology=modular, style=ddd, cqrs=true, ddd=true, event-driven=false)
 HTTP      : fiber
 Modules   :
@@ -581,7 +581,7 @@ File `.vitru.json` di root project menjadi *single source of truth* untuk semua 
 
 ```json
 {
-  "project": "UnpakSiamida",
+  "project": "example.com/myapp",
   "arch": [
     "modular",
     "cqrs",
@@ -624,7 +624,7 @@ File `.vitru.json` di root project menjadi *single source of truth* untuk semua 
 
 Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`), `--init=crud`, dan `--create-presentation=http,cmd` (kecuali `modular,cqrs,ddd` memakai contoh `jenisfile`/`JenisFile`).
 
-### `modular,cqrs,ddd` *(mengikuti struktur `UnpakSiamidaV2/modules/jenisfile`)*
+### `modular,cqrs,ddd` *(Modular Monolith + CQRS + DDD)*
 
 ```text
 .
@@ -915,7 +915,7 @@ Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`)
 
 Vitru dibangun dengan mengambil inspirasi dari beberapa project dan referensi berikut:
 
-- **[adamf0/UnpakSiamidaV2 (`modules/jenisfile`)](https://github.com/adamf0/UnpakSiamidaV2/tree/main/modules/jenisfile)** — Referensi utama untuk struktur arsitektur `modular,cqrs,ddd`: pemisahan `domain/`, `event/`, `application/<Action>/` (`Command`/`Query` + `Handler` + `Validation`), `infrastructure/` (`Repository` + `Mediator`), `presentation/`, `domaintest/`, `applicationtest/`, serta *shared kernel* `common/domain` (`Entity`, `Result`/`ResultValue`, `Error`, `Paged`, `SearchFilter`, `IDomainEvent`).
+- **Riset & Sintesis Pola Arsitektur Go (Modular Monolith, CQRS, DDD)** — Struktur arsitektur `modular,cqrs,ddd` (pemisahan `domain/`, `event/`, `application/<Action>/` berisi `Command`/`Query` + `Handler` + `Validation`, `infrastructure/` berisi `Repository` + `Mediator`, `presentation/`, `domaintest/`, `applicationtest/`, serta *shared kernel* `common/domain`: `Entity`, `Result`/`ResultValue`, `Error`, `Paged`, `SearchFilter`, `IDomainEvent`) dirumuskan dari hasil riset penerapan *Clean / DDD / CQRS Modular Monolith* di ekosistem Go dan .NET.
 - **[Laravel / Artisan](https://github.com/laravel/laravel)** *(Taylor Otwell)* — Inspirasi utama untuk *developer experience* CLI: scaffolding satu perintah (`--init=crud`), `vitru serve --port=... --addr=...` ala `php artisan serve`, serta filosofi penamaan produk (*Cair Paravel → Laravel*, *Vitruvius → Vitru*).
 - **[mehdihadeli/go-mediatr](https://github.com/mehdihadeli/go-mediatr)** — Inspirasi pola generic `RegisterRequestHandler[TReq, TRes]` dan `Send[TReq, TRes]` pada `common/mediator` zero-dependency bawaan Vitru.
 - **Ekosistem HTTP Framework Go yang Didukung:**

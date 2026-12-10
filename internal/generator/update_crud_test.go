@@ -70,7 +70,7 @@ func TestUpdateCRUD_SyncsEditedDomainAndBlocksModifiedCRUD(t *testing.T) {
 
 	t.Run("modular cqrs ddd preserves custom domain logic when constructors match", func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "modupdate")
-		if _, err := InitProject(InitOptions{Dir: dir, Arch: "modular,cqrs,ddd", Project: "UnpakSiamida"}); err != nil {
+		if _, err := InitProject(InitOptions{Dir: dir, Arch: "modular,cqrs,ddd", Project: "example.com/myapp"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := InitModule(ModuleOptions{Dir: dir, Module: "jenisfile", Domain: "JenisFile", Init: "crud", Attribute: "nama:string"}); err != nil {

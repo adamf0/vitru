@@ -371,7 +371,7 @@ func (s Spec) Layout(goModule, moduleName string) ModuleLayout {
 		l.DomainTestRel = filepath.Join(baseRel, "modelstest")
 		l.AppTestRel = filepath.Join(baseRel, "servicetest")
 
-	default: // StyleDDD — matches UnpakSiamidaV2/modules/jenisfile exactly
+	default: // StyleDDD — Modular Monolith / DDD layer layout
 		l.DomainRel, l.DomainImport = mk("domain")
 		l.DomainPkg = "domain"
 		l.EventRel, l.EventImport = mk("event")

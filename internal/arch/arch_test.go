@@ -59,12 +59,12 @@ func TestParseAndAliases(t *testing.T) {
 	}
 }
 
-func TestModularCQRSDDDLayoutMatchesUnpakSiamida(t *testing.T) {
+func TestModularCQRSDDDLayout(t *testing.T) {
 	spec, err := Parse("modular,cqrs,ddd")
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := spec.Layout("UnpakSiamida", "jenisfile")
+	l := spec.Layout("example.com/myapp", "jenisfile")
 	if l.DomainRel != filepath.Join("modules", "jenisfile", "domain") {
 		t.Fatalf("unexpected domain rel: %s", l.DomainRel)
 	}
