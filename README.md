@@ -49,9 +49,6 @@ Vitru memungkinkan kamu:
 ```bash
 # Install langsung dari GitHub
 go install github.com/adamf0/vitru@latest
-
-# Jika baru saja ada update commit terbaru dan ingin melewati cache Go proxy:
-GOPROXY=direct go install github.com/adamf0/vitru@latest
 ```
 
 Atau install dari source lokal:
@@ -62,9 +59,26 @@ cd vitru
 go install .
 ```
 
-Verifikasi instalasi:
+### Update Vitru Global
+
+Untuk memperbarui binary global `vitru` ke versi/commit terbaru dari GitHub tanpa menunggu cache Go proxy:
 
 ```bash
+GOPROXY=direct go install github.com/adamf0/vitru@latest
+```
+
+Atau jika meng-install dari clone lokal:
+
+```bash
+cd vitru
+git pull origin main
+go install .
+```
+
+Verifikasi instalasi / update:
+
+```bash
+which vitru
 vitru --help
 ```
 
