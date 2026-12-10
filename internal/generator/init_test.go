@@ -1,8 +1,10 @@
 package generator
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/adamf0/vitru/internal/config"
@@ -52,5 +54,30 @@ func TestInitProject_BuildsCleanly(t *testing.T) {
 
 			runGo(t, dir, "build", "./...")
 		})
+	}
+}
+
+func TestInitProject_AppendsFrameworkRequireToExistingGoMod(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "preexisting")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module OWK\n\ngo 1.25\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InitProject(InitOptions{
+		Dir:     dir,
+		Arch:    "mvc",
+		HTTP:    "fiber",
+		Project: "OWK",
+	}); err != nil {
+		t.Fatalf("InitProject: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "github.com/gofiber/fiber/v2") {
+		t.Fatalf("expected fiber require appended to existing go.mod, got:\n%s", string(raw))
 	}
 }

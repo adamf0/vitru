@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/adamf0/vitru/internal/config"
 	"github.com/adamf0/vitru/internal/generator"
 )
 
@@ -292,8 +293,9 @@ func (s *Server) handleToolCall(req rpcRequest) rpcResponse {
 		if err := json.Unmarshal(p.Arguments, &a); err != nil {
 			return errResult(err)
 		}
+		targetDir := s.resolveDir(a.Dir)
 		rep, err := generator.InitProject(generator.InitOptions{
-			Dir:     s.resolveDir(a.Dir),
+			Dir:     targetDir,
 			Arch:    a.Arch,
 			HTTP:    a.HTTP,
 			Project: a.Project,
@@ -302,6 +304,9 @@ func (s *Server) handleToolCall(req rpcRequest) rpcResponse {
 		})
 		if err != nil {
 			return errResult(err)
+		}
+		if fw, ferr := config.NormalizeHTTPFramework(a.HTTP); ferr == nil && fw != config.HTTPStdlib {
+			_ = generator.TidyGoMod(targetDir)
 		}
 		return okResult(rep)
 

@@ -93,7 +93,7 @@ func run(args []string) error {
 		}
 		printReport(rep)
 		if httpFW != config.HTTPStdlib {
-			fmt.Printf("\nNext: run `go mod tidy` to download %s dependencies.\n", httpFW)
+			installHTTPDeps(opts.Dir, httpFW)
 		}
 		return nil
 	}
@@ -235,7 +235,7 @@ func run(args []string) error {
 		})
 		if err == nil && httpFW != config.HTTPStdlib {
 			printReport(rep)
-			fmt.Printf("\nNext: run `go mod tidy` to download %s dependencies.\n", httpFW)
+			installHTTPDeps(opts.Dir, httpFW)
 			return nil
 		}
 	case opts.CreateDomain != "":
@@ -306,6 +306,13 @@ func run(args []string) error {
 
 	printReport(rep)
 	return nil
+}
+
+func installHTTPDeps(dir, httpFW string) {
+	fmt.Printf("\nInstalling %s dependencies (go mod tidy)...\n", httpFW)
+	if err := generator.TidyGoMod(dir); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: go mod tidy failed (%v); run `go mod tidy` manually.\n", err)
+	}
 }
 
 func printReport(rep *generator.Report) {

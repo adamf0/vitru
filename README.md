@@ -151,12 +151,12 @@ go run .
 
 Pilihan framework disimpan di `.vitru.json` (`"http"`) dan otomatis menentukan kode yang dihasilkan di `go.mod`, `main.go`, `app/bootstrap.go`, `common/presentation/HttpHelper.go`, `kernel/Kernel.go` & `plugins/<mod>/Plugin.go` (`microkernel`), `services/<mod>/cmd/http/main.go` (`microservices`), serta `Http.go` + `Http_test.go`.
 
-| Pilihan (`--http=`) | Alias / Input Wizard | Package di `go.mod` | Router Type | Kebutuhan `go mod tidy` |
+| Pilihan (`--http=`) | Alias / Input Wizard | Package di `go.mod` | Router Type | `go mod tidy` |
 | --- | --- | --- | --- | --- |
 | `stdlib` *(default)* | `1`, `net/http`, `none`, `no`, `n`, `tidak` | *(tidak ada — stdlib)* | `*http.ServeMux` (Go 1.22+ method routing) | Tidak perlu |
-| `fiber` | `2`, `gofiber` | `github.com/gofiber/fiber/v2 v2.52.16` | `*fiber.App` | Perlu 1x |
-| `gin` | `3` | `github.com/gin-gonic/gin v1.12.0` | `*gin.Engine` | Perlu 1x |
-| `echo` | `4` | `github.com/labstack/echo/v4 v4.16.6` | `*echo.Echo` | Perlu 1x |
+| `fiber` | `2`, `gofiber` | `github.com/gofiber/fiber/v2 v2.52.16` | `*fiber.App` | Otomatis saat `vitru init` |
+| `gin` | `3` | `github.com/gin-gonic/gin v1.12.0` | `*gin.Engine` | Otomatis saat `vitru init` |
+| `echo` | `4` | `github.com/labstack/echo/v4 v4.16.6` | `*echo.Echo` | Otomatis saat `vitru init` |
 
 > **Perilaku interaktif `vitru init --arch=...`:**
 > - Jika dijalankan di **terminal interaktif (TTY)** tanpa `--http`, Vitru hanya menanyakan pilihan HTTP framework.

@@ -3,6 +3,7 @@ package generator
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -73,6 +74,11 @@ func InitProject(opts InitOptions) (*Report, error) {
 	if err := w.WriteFile("go.mod", goModContent, true); err != nil {
 		return nil, err
 	}
+	if hs.GoModRequire != "" {
+		if err := ensureGoModRequire(absDir, hs.GoModRequire); err != nil {
+			return nil, err
+		}
+	}
 
 	if err := generateCommon(w, spec, project, httpFW); err != nil {
 		return nil, err
@@ -141,6 +147,42 @@ func detectGoModule(dir string) string {
 		}
 	}
 	return ""
+}
+
+func ensureGoModRequire(dir, req string) error {
+	fields := strings.Fields(req)
+	if len(fields) == 0 {
+		return nil
+	}
+	modPath := fields[0]
+	p := filepath.Join(dir, "go.mod")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	if strings.Contains(string(raw), modPath) {
+		return nil
+	}
+	content := strings.TrimRight(string(raw), "\n") + "\n\nrequire " + req + "\n"
+	return os.WriteFile(p, []byte(content), 0o644)
+}
+
+// TidyGoMod runs `go mod tidy` inside dir without writing to stdout (safe for both CLI and MCP stdio).
+func TidyGoMod(dir string) error {
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command("go", "mod", "tidy")
+	cmd.Dir = absDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		msg := strings.TrimSpace(string(out))
+		if msg != "" {
+			return fmt.Errorf("%w: %s", err, msg)
+		}
+		return err
+	}
+	return nil
 }
 
 const tmplRootMain = `package main

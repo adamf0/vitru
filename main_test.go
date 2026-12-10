@@ -233,6 +233,15 @@ func TestCLI_EndToEnd_InteractiveInitWizard(t *testing.T) {
 			t.Fatalf("interactive init output missing %q:\n%s", want, outStr)
 		}
 	}
+	// Verify `vitru init` already ran `go mod tidy` automatically so `go.sum` exists and builds immediately!
+	if _, err := os.Stat(filepath.Join(projDir, "go.sum")); err != nil {
+		t.Fatalf("expected go.sum created automatically by `vitru init`: %v", err)
+	}
+	initBuild := exec.Command("go", "build", "./...")
+	initBuild.Dir = projDir
+	if bOut, err := initBuild.CombinedOutput(); err != nil {
+		t.Fatalf("expected immediate `go build ./...` after `vitru init` (fiber) to succeed without manual tidy: %v\n%s", err, string(bOut))
+	}
 
 	// Verify status reports mvc + fiber
 	st := exec.Command(binPath, "status")
@@ -245,13 +254,13 @@ func TestCLI_EndToEnd_InteractiveInitWizard(t *testing.T) {
 		t.Fatalf("unexpected status output:\n%s", string(stOut))
 	}
 
-	// Generate CRUD module and verify Fiber compiles and passes tests
+	// Generate CRUD module and verify Fiber compiles and passes tests without manual `go mod tidy`
 	gen := exec.Command(binPath, "--module=account", "--init=crud", "attribute=nama:string")
 	gen.Dir = projDir
 	if gOut, err := gen.CombinedOutput(); err != nil {
 		t.Fatalf("generate CRUD failed: %v\n%s", err, string(gOut))
 	}
-	for _, goArgs := range [][]string{{"mod", "tidy"}, {"build", "./..."}, {"vet", "./..."}, {"test", "-v", "./..."}} {
+	for _, goArgs := range [][]string{{"build", "./..."}, {"vet", "./..."}, {"test", "-v", "./..."}} {
 		c := exec.Command("go", goArgs...)
 		c.Dir = projDir
 		if o, err := c.CombinedOutput(); err != nil {
