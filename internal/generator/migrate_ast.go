@@ -23,6 +23,9 @@ type pkgTarget struct {
 type astRewritePlan struct {
 	// DirMap maps an old import path (e.g. "app/internal/models") to its default new target.
 	DirMap map[string]pkgTarget
+	// CmdFallback maps a shared old presentation import (where HttpImport == CmdImport)
+	// to the new cmd package target for Run*CLI symbols even if Cmd.go was absent.
+	CmdFallback map[string]pkgTarget
 	// SymbolHome maps oldImportPath -> exportedSymbolName -> exact new target.
 	// Needed when a single old package splits into two packages (e.g. ddd domain -> hexagonal domain + ports,
 	// or mvc services -> modular domain + application).
@@ -33,9 +36,10 @@ type astRewritePlan struct {
 
 func newASTRewritePlan() *astRewritePlan {
 	return &astRewritePlan{
-		DirMap:     map[string]pkgTarget{},
-		SymbolHome: map[string]map[string]pkgTarget{},
-		OldPkgName: map[string]string{},
+		DirMap:      map[string]pkgTarget{},
+		CmdFallback: map[string]pkgTarget{},
+		SymbolHome:  map[string]map[string]pkgTarget{},
+		OldPkgName:  map[string]string{},
 	}
 }
 
@@ -81,6 +85,11 @@ func (p *astRewritePlan) registerFileSymbols(oldImport string, src []byte, dst p
 func (p *astRewritePlan) resolveSymbol(oldImport, sym string) (pkgTarget, bool) {
 	if syms, ok := p.SymbolHome[oldImport]; ok {
 		if dst, ok := syms[sym]; ok {
+			return dst, true
+		}
+	}
+	if strings.HasPrefix(sym, "Run") && strings.HasSuffix(sym, "CLI") {
+		if dst, ok := p.CmdFallback[oldImport]; ok {
 			return dst, true
 		}
 	}
