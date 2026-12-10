@@ -18,7 +18,7 @@ func TestHTTPFrameworks_FiberGinEcho(t *testing.T) {
 			name:      "fiber_modular_cqrs_ddd",
 			arch:      "modular,cqrs,ddd",
 			httpFW:    "fiber",
-			module:    "jenisfile",
+			module:    "product",
 			attrs:     "nama:string,ukuran:int",
 			migrateTo: "hexagonal",
 		},

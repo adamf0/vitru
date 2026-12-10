@@ -105,6 +105,20 @@ func Run(opts Options) error {
 	if err != nil {
 		return err
 	}
+	syncRes, err := generator.SyncProject(generator.SyncOptions{
+		Dir:    absDir,
+		Module: opts.Module,
+	})
+	if err != nil {
+		return err
+	}
+	for _, warn := range syncRes.Warnings {
+		fmt.Fprintf(os.Stderr, "sync warning: %s\n", warn)
+	}
+	if syncRes.Changed || syncRes.SwaggerRefreshed {
+		fmt.Printf("Synced %s (%s)\n", config.FileName, syncRes.Summary())
+	}
+
 	cfg, err := config.Load(absDir)
 	if err != nil {
 		return err

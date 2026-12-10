@@ -34,19 +34,19 @@ func TestCreateDomain_ModularCQRSDDD_And_Clean(t *testing.T) {
 		}
 		if _, err := CreateDomain(DomainOptions{
 			Dir:       dir,
-			Module:    "jenisfile",
-			Name:      "JenisFile",
+			Module:    "product",
+			Name:      "Product",
 			Attribute: "nama:string,ukuran:int,aktif:bool,tanggal:time",
 		}); err != nil {
 			t.Fatal(err)
 		}
 
 		expectedFiles := []string{
-			"modules/jenisfile/domain/JenisFile.go",
-			"modules/jenisfile/domain/JenisFileErrors.go",
-			"modules/jenisfile/event/JenisFileCreatedEvent.go",
-			"modules/jenisfile/event/JenisFileUpdatedEvent.go",
-			"modules/jenisfile/domaintest/JenisFile_test.go",
+			"modules/product/domain/Product.go",
+			"modules/product/domain/ProductErrors.go",
+			"modules/product/event/ProductCreatedEvent.go",
+			"modules/product/event/ProductUpdatedEvent.go",
+			"modules/product/domaintest/Product_test.go",
 		}
 		for _, f := range expectedFiles {
 			if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
@@ -57,8 +57,8 @@ func TestCreateDomain_ModularCQRSDDD_And_Clean(t *testing.T) {
 		// Duplicate create without --force must fail
 		if _, err := CreateDomain(DomainOptions{
 			Dir:    dir,
-			Module: "jenisfile",
-			Name:   "JenisFile",
+			Module: "product",
+			Name:   "Product",
 		}); err == nil {
 			t.Fatal("expected overwrite protection error")
 		}
@@ -66,9 +66,9 @@ func TestCreateDomain_ModularCQRSDDD_And_Clean(t *testing.T) {
 		// Extra custom event
 		if _, err := CreateEvent(EventOptions{
 			Dir:    dir,
-			Module: "jenisfile",
-			Name:   "JenisFileArchived",
-			Domain: "JenisFile",
+			Module: "product",
+			Name:   "ProductArchived",
+			Domain: "Product",
 		}); err != nil {
 			t.Fatal(err)
 		}

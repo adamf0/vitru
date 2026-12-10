@@ -30,6 +30,7 @@ type Options struct {
 	Apply              bool
 	UpdateCRUD         bool
 	Swagger            bool
+	PrintConfig        bool
 	Force              bool
 	Help               bool
 	Status             bool
@@ -68,6 +69,10 @@ func ParseArgs(args []string) (Options, error) {
 		}
 		if arg == "--swagger" {
 			opts.Swagger = true
+			continue
+		}
+		if arg == "--print-config" {
+			opts.PrintConfig = true
 			continue
 		}
 

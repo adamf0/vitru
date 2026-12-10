@@ -73,28 +73,28 @@ func TestUpdateCRUD_SyncsEditedDomainAndBlocksModifiedCRUD(t *testing.T) {
 		if _, err := InitProject(InitOptions{Dir: dir, Arch: "modular,cqrs,ddd", Project: "example.com/myapp"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := InitModule(ModuleOptions{Dir: dir, Module: "jenisfile", Domain: "JenisFile", Init: "crud", Attribute: "nama:string"}); err != nil {
+		if _, err := InitModule(ModuleOptions{Dir: dir, Module: "product", Domain: "Product", Init: "crud", Attribute: "nama:string"}); err != nil {
 			t.Fatal(err)
 		}
 
-		// User updates domain with --create-domain --force AND adds a custom comment/rule inside JenisFile.go
+		// User updates domain with --create-domain --force AND adds a custom comment/rule inside Product.go
 		if _, err := CreateDomain(DomainOptions{
 			Dir:       dir,
-			Module:    "jenisfile",
-			Name:      "JenisFile",
+			Module:    "product",
+			Name:      "Product",
 			Attribute: "nama:string,ukuran:int",
 			Force:     true,
 		}); err != nil {
 			t.Fatal(err)
 		}
-		domPath := filepath.Join(dir, "modules/jenisfile/domain/JenisFile.go")
+		domPath := filepath.Join(dir, "modules/product/domain/Product.go")
 		domRaw, _ := os.ReadFile(domPath)
 		marker := "// custom domain invariant preserved"
 		if err := os.WriteFile(domPath, append(domRaw, []byte("\n"+marker+"\n")...), 0o644); err != nil {
 			t.Fatal(err)
 		}
 
-		if _, err := UpdateCRUD(UpdateCRUDOptions{Dir: dir, Module: "jenisfile"}); err != nil {
+		if _, err := UpdateCRUD(UpdateCRUDOptions{Dir: dir, Module: "product"}); err != nil {
 			t.Fatalf("UpdateCRUD failed: %v", err)
 		}
 
@@ -105,9 +105,9 @@ func TestUpdateCRUD_SyncsEditedDomainAndBlocksModifiedCRUD(t *testing.T) {
 		}
 
 		// CQRS command & HTTP now include Ukuran int
-		cmdRaw, _ := os.ReadFile(filepath.Join(dir, "modules/jenisfile/application/CreateJenisFile/CreateJenisFileCommand.go"))
+		cmdRaw, _ := os.ReadFile(filepath.Join(dir, "modules/product/application/CreateProduct/CreateProductCommand.go"))
 		if !strings.Contains(string(cmdRaw), "Ukuran int") {
-			t.Fatalf("expected Ukuran int in CreateJenisFileCommand.go:\n%s", string(cmdRaw))
+			t.Fatalf("expected Ukuran int in CreateProductCommand.go:\n%s", string(cmdRaw))
 		}
 
 		runGo(t, dir, "build", "./...")
@@ -115,12 +115,12 @@ func TestUpdateCRUD_SyncsEditedDomainAndBlocksModifiedCRUD(t *testing.T) {
 		runGo(t, dir, "test", "-v", "./...")
 
 		// Modifying a CQRS handler blocks subsequent UpdateCRUD
-		hPath := filepath.Join(dir, "modules/jenisfile/application/CreateJenisFile/CreateJenisFileCommandHandler.go")
+		hPath := filepath.Join(dir, "modules/product/application/CreateProduct/CreateProductCommandHandler.go")
 		hRaw, _ := os.ReadFile(hPath)
 		if err := os.WriteFile(hPath, append(hRaw, []byte("\n// edited handler\n")...), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := UpdateCRUD(UpdateCRUDOptions{Dir: dir, Module: "jenisfile"}); err == nil || !strings.Contains(err.Error(), "CreateJenisFileCommandHandler.go") {
+		if _, err := UpdateCRUD(UpdateCRUDOptions{Dir: dir, Module: "product"}); err == nil || !strings.Contains(err.Error(), "CreateProductCommandHandler.go") {
 			t.Fatalf("expected refusal naming edited handler, got: %v", err)
 		}
 	})

@@ -14,27 +14,27 @@ func TestParseArgs_UserExamples(t *testing.T) {
 	})
 
 	t.Run("create domain with bare attribute=", func(t *testing.T) {
-		opts, err := ParseArgs([]string{"--module=jenisfile", "--create-domain", "JenisFile", "attribute=nama:string,ukuran:int"})
+		opts, err := ParseArgs([]string{"--module=product", "--create-domain", "Product", "attribute=nama:string,ukuran:int"})
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
-		if opts.Module != "jenisfile" || opts.CreateDomain != "JenisFile" || opts.Attribute != "nama:string,ukuran:int" {
+		if opts.Module != "product" || opts.CreateDomain != "Product" || opts.Attribute != "nama:string,ukuran:int" {
 			t.Fatalf("unexpected opts: %+v", opts)
 		}
 	})
 
 	t.Run("create repo with init crud", func(t *testing.T) {
-		opts, err := ParseArgs([]string{"--module=jenisfile", "--create-repo=JenisFile", "--domain=JenisFile", "--init=crud"})
+		opts, err := ParseArgs([]string{"--module=product", "--create-repo=Product", "--domain=Product", "--init=crud"})
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
-		if opts.Module != "jenisfile" || opts.CreateRepo != "JenisFile" || opts.Domain != "JenisFile" || opts.Init != "crud" {
+		if opts.Module != "product" || opts.CreateRepo != "Product" || opts.Domain != "Product" || opts.Init != "crud" {
 			t.Fatalf("unexpected opts: %+v", opts)
 		}
 	})
 
 	t.Run("create presentation", func(t *testing.T) {
-		opts, err := ParseArgs([]string{"--module=jenisfile", "--create-presentation=http,cmd"})
+		opts, err := ParseArgs([]string{"--module=product", "--create-presentation=http,cmd"})
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}

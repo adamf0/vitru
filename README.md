@@ -9,6 +9,7 @@ Vitru memungkinkan kamu:
 - Memilih **HTTP layer** saat `vitru init` secara interaktif maupun via flag: **Go stdlib `net/http`** (default, zero dependency), **Fiber v2**, **Gin**, atau **Echo v4**.
 - Men-generate module dari kerangka kosong hingga **full CRUD + unit/HTTP test** dalam satu perintah (`vitru --module=account --init=crud`), menyinkronkan ulang CRUD dari domain yang diubah (`vitru --update-crud` dengan proteksi checksum SHA-256), serta langsung menjalankan server dengan `vitru serve`.
 - Menghasilkan dokumentasi **OpenAPI 3.0 / Swagger** (`docs/swagger.json` + embedded Swagger UI di `/swagger` & `/swagger/doc.json`) tanpa dependensi eksternal lewat `vitru swagger`.
+- Menyediakan **MCP Server bawaan (`vitru mcp`)** berbasis JSON-RPC 2.0 stdio agar AI coding agent (Antigravity, Claude Code, Cursor, Codex, dll.) bisa membaca arsitektur, peta file, route, status checksum CRUD, dan menjalankan scaffolding secara instan dari `.vitru.json` **tanpa perlu scan file penuh**.
 - Menjaga **konsistensi satu arsitektur per project** lewat `.vitru.json` dan **memigrasi arsitektur keseluruhan** secara aman dengan preview ASCII tree sebelum/sesudah dalam file Markdown (`migration-preview.md`).
 
 ---
@@ -29,8 +30,10 @@ Vitru memungkinkan kamu:
   - [7. `--create-event` & `--create-usecase` — Custom Event & Use Case](#7---create-event----create-usecase--custom-event--use-case)
   - [8. `vitru migrate` — Migrasi Arsitektur & Preview Tree `.md`](#8-vitru-migrate--migrasi-arsitektur--preview-tree-md)
   - [9. `vitru swagger` — Generate OpenAPI 3.0 & Swagger UI](#9-vitru-swagger--generate-openapi-30--swagger-ui)
-  - [10. `vitru serve` — Jalankan HTTP Server (Ala `php artisan serve`)](#10-vitru-serve--jalankan-http-server-ala-php-artisan-serve)
-  - [11. `vitru status` — Inspeksi State Project](#11-vitru-status--inspeksi-state-project)
+  - [10. `vitru sync` — Sinkronisasi `.vitru.json` dari Kode Manual](#10-vitru-sync--sinkronisasi-vitrujson-dari-kode-manual)
+  - [11. `vitru serve` / `vitru start` — Jalankan HTTP Server (Ala `php artisan serve`)](#11-vitru-serve--vitru-start--jalankan-http-server-ala-php-artisan-serve)
+  - [12. `vitru mcp` — Integrasi MCP Server untuk AI Agent](#12-vitru-mcp--integrasi-mcp-server-untuk-ai-agent)
+  - [13. `vitru status` — Inspeksi State Project](#13-vitru-status--inspeksi-state-project)
 - [Daftar Lengkap Flag & Alias](#daftar-lengkap-flag--alias)
 - [Cara Menjalankan Project Hasil Generate](#cara-menjalankan-project-hasil-generate)
   - [Menjalankan HTTP Server](#menjalankan-http-server)
@@ -67,14 +70,6 @@ Untuk memperbarui binary global `vitru` ke versi/commit terbaru dari GitHub tanp
 
 ```bash
 GOPROXY=direct go install github.com/adamf0/vitru@latest
-```
-
-Atau jika meng-install dari clone lokal:
-
-```bash
-cd vitru
-git pull origin main
-go install .
 ```
 
 Verifikasi instalasi / update:
@@ -143,9 +138,9 @@ Setelah berjalan, buka `http://localhost:8080/swagger` untuk Swagger UI (atau `h
 ```bash
 mkdir myapp && cd myapp
 vitru init --arch=modular,cqrs,ddd --http=stdlib --project=example.com/myapp
-vitru --module=jenisfile --create-domain JenisFile attribute=nama:string,ukuran:int
-vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile --init=crud
-vitru --module=jenisfile --create-presentation=http,cmd
+vitru --module=product --create-domain Product attribute=nama:string,ukuran:int
+vitru --module=product --create-repo=Product --domain=Product --init=crud
+vitru --module=product --create-presentation=http,cmd
 go test -v ./...
 go run .
 ```
@@ -225,7 +220,7 @@ vitru init --arch=microkernel,hexagonal,event-driven
 2. **Maksimal 1 Layer Style** — menggabungkan `hexagonal,clean` atau `mvc,n-tier` ditolak.
 3. **Modifier bebas digabung** — `cqrs`, `ddd`, dan `event-driven` dapat digabung dengan Topology & Layer Style mana pun, maupun dipakai sendirian.
 4. **Kewajiban `--module`** — Topology multi-unit (`modular`, `microservices`, `microkernel`) mewajibkan `--module=<nama>`. Pada Topology flat (`mvc`, `clean`, `hexagonal`, `onion`, `vertical`, `n-tier`), `--module` bersifat opsional (tanpa `--module` masuk ke `internal/` atau `features/`; dengan `--module=account` dipisah ke `internal/account/` atau `features/account/`).
-5. **Satu arsitektur konsisten per project** — jika project di-init dengan `mvc` lalu kamu menjalankan `vitru --module=jenisfile --arch=modular`, Vitru akan menolak dan menyarankan perintah `vitru migrate --arch=modular --preview` / `--apply`.
+5. **Satu arsitektur konsisten per project** — jika project di-init dengan `mvc` lalu kamu menjalankan `vitru --module=product --arch=modular`, Vitru akan menolak dan menyarankan perintah `vitru migrate --arch=modular --preview` / `--apply`.
 
 ---
 
@@ -259,7 +254,7 @@ Menghasilkan:
 
 ```bash
 # 1. Buat kerangka folder kosong sesuai arsitektur di .vitru.json (berisi .gitkeep)
-vitru --module=jenisfile
+vitru --module=product
 
 # 2. One-shot full CRUD dalam 1 perintah (domain + repo + service/CQRS + http & cmd + test + bootstrap)
 vitru --module=account --init=crud
@@ -275,8 +270,8 @@ vitru --module=billing --domain=Invoice --init=crud attribute=code:string,total:
 
 ```bash
 # Format bare `attribute=...` maupun `--attribute=...` keduanya didukung
-vitru --module=jenisfile --create-domain JenisFile attribute=nama:string,ukuran:int
-vitru --module=jenisfile --create-domain=JenisFile --attribute=nama,deskripsi,created_at:time
+vitru --module=product --create-domain Product attribute=nama:string,ukuran:int
+vitru --module=product --create-domain=Product --attribute=nama,deskripsi,created_at:time
 ```
 
 Menghasilkan:
@@ -309,14 +304,14 @@ Menghasilkan:
 
 ```bash
 # Full CRUD repository + application layer (CQRS Command/Query/Mediator atau Service) + test
-vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile --init=crud
+vitru --module=product --create-repo=Product --domain=Product --init=crud
 
 # Tanpa --init=crud: hanya skeleton interface I<Repo>Repository + struct <Repo>Repository
-vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile
+vitru --module=product --create-repo=Product --domain=Product
 ```
 
 - `--create-repo` membaca atribut domain dari `.vitru.json` (domain harus dibuat dulu dengan `--create-domain`, atau gunakan one-shot `vitru --module=... --init=crud`).
-- Suffix `Repository`/`Repo` dinormalisasi otomatis (`--create-repo=JenisFileRepository` tetap menghasilkan `IJenisFileRepository` & `JenisFileRepository`, bukan dobel).
+- Suffix `Repository`/`Repo` dinormalisasi otomatis (`--create-repo=ProductRepository` tetap menghasilkan `IProductRepository` & `ProductRepository`, bukan dobel).
 - Jika `cqrs` aktif + `--init=crud`: men-generate 5 folder aksi (`Create<Domain>/`, `Update<Domain>/`, `Delete<Domain>/`, `Get<Domain>/`, `GetAll<DomainPlural>/`), `<Domain>Mediator.go`, dan `<Domain>Application_test.go`.
 - Jika `cqrs` tidak aktif + `--init=crud`: men-generate `<Domain>Service.go` dan `<Domain>Service_test.go`.
 - Jika `event-driven` aktif + `--init=crud`: `Create`, `Update`, dan `Delete` otomatis mem-publish event ke `common/eventbus` dan diverifikasi di test.
@@ -324,9 +319,9 @@ vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile
 ### 5. `--create-presentation` — HTTP & CMD Entrypoints
 
 ```bash
-vitru --module=jenisfile --create-presentation=http
-vitru --module=jenisfile --create-presentation=cmd       # alias: cli
-vitru --module=jenisfile --create-presentation=http,cmd
+vitru --module=product --create-presentation=http
+vitru --module=product --create-presentation=cmd       # alias: cli
+vitru --module=product --create-presentation=http,cmd
 ```
 
 Menghasilkan:
@@ -340,7 +335,7 @@ Menghasilkan:
 
 ### 6. `--update-crud` / `vitru update-crud` — Sinkronisasi CRUD dari Domain
 
-Jika project sudah di-init dan CRUD sudah di-generate, lalu kamu **mengubah struktur field pada domain** (baik mengedit langsung file `<Domain>.go` seperti `Account.go`/`JenisFile.go`, maupun menjalankan ulang `--create-domain ... --force`), jalankan:
+Jika project sudah di-init dan CRUD sudah di-generate, lalu kamu **mengubah struktur field pada domain** (baik mengedit langsung file `<Domain>.go` seperti `Account.go`/`Product.go`, maupun menjalankan ulang `--create-domain ... --force`), jalankan:
 
 ```bash
 # Membaca field struct terbaru dari file domain via Go AST lalu menyinkronkan seluruh CRUD
@@ -361,13 +356,13 @@ vitru --module=account --update-crud attribute=nama:string,email:string,age:int
 
 ```bash
 # Tambah custom domain event (otomatis berakhiran Event dan implement IDomainEvent + EventBus Event)
-vitru --module=jenisfile --create-event=JenisFileArchived
+vitru --module=product --create-event=ProductArchived
 
 # Tambah custom use case:
 # - Pada mode CQRS: membuat folder <Name>/ berisi Command+Handler+Validation (atau Query+Handler)
 # - Pada mode non-CQRS: membuat <Name>UseCase.go
-vitru --module=jenisfile --create-usecase=ApproveJenisFile --type=command
-vitru --module=jenisfile --create-usecase=CountJenisFile --type=query
+vitru --module=product --create-usecase=ApproveProduct --type=command
+vitru --module=product --create-usecase=CountProduct --type=query
 ```
 
 ### 8. `vitru migrate` — Migrasi Arsitektur & Preview Tree `.md`
@@ -419,29 +414,96 @@ Yang otomatis dilakukan `vitru swagger`:
   - `GET /swagger/doc.json` — file spesifikasi OpenAPI 3.0.3 mentah (`application/json`)
 - Menyetel `"swagger": true` di `.vitru.json`, sehingga setiap kali kamu menambah module baru, menjalankan `vitru --update-crud`, atau `vitru migrate`, spesifikasi `swagger.json` ikut ter-update otomatis.
 
-### 10. `vitru serve` — Jalankan HTTP Server (Ala `php artisan serve`)
+### 10. `vitru sync` — Sinkronisasi `.vitru.json` dari Kode Manual
 
-Kamu tidak perlu menghafal cara menjalankan server (`go mod tidy`, `ADDR=...`, `go run .` vs `go run ./services/<mod>/cmd/http`) baik saat memakai `stdlib`, `fiber`, `gin`, maupun `echo`:
+Jika kamu membuat atau mengubah file domain, repository, atau presentation secara manual di editor, jalankan `vitru sync` (atau cukup jalankan `vitru start` / `vitru serve` karena sync otomatis dijalankan sebelum build):
+
+```bash
+vitru sync
+```
+
+Yang dilakukan `vitru sync`:
+- Mem-parse folder layer sesuai `arch` menggunakan Go AST (`go/parser`) secara *read-only* (**tidak pernah mengubah file kode Go kamu**).
+- Memperbarui daftar module, domain beserta field struct-nya, repository, dan presentation di `.vitru.json` agar `vitru status`, `vitru swagger`, dan **MCP** tetap sinkron.
+- Menjaga `crud_checksums` tetap utuh agar proteksi `--update-crud` tidak rusak.
+- Jika `"swagger": true`, otomatis me-refresh `docs/swagger.json` tanpa menyentuh `app/bootstrap.go`.
+
+### 11. `vitru serve` / `vitru start` — Jalankan HTTP Server (Ala `php artisan serve`)
+
+Kamu tidak perlu menghafal cara menjalankan server (`go mod tidy`, `ADDR=...`, `go run .` vs `go run ./services/<mod>/cmd/http`) baik saat memakai `stdlib`, `fiber`, `gin`, maupun `echo`. `vitru start` adalah alias dari `vitru serve`:
 
 ```bash
 # Default (:8080)
 vitru serve
+vitru start
 
 # Custom port & bind address
-vitru serve --port=3000
+vitru start --port=3000
 vitru serve --addr=127.0.0.1 --port=3000
 vitru serve --addr=127.0.0.1:3000
 
 # Untuk arsitektur microservices (otomatis pilih jika hanya ada 1 service):
-vitru serve --module=order --port=8081
+vitru start --module=order --port=8081
 ```
 
-Yang dilakukan `vitru serve` secara otomatis:
+Yang dilakukan `vitru serve` / `vitru start` secara otomatis:
+- Menjalankan `vitru sync` terlebih dahulu sehingga perubahan kode manual langsung tercermin di `.vitru.json`, MCP, dan `docs/swagger.json` (jika Swagger aktif) sebelum build.
 - Membaca `.vitru.json` untuk mendeteksi arsitektur, entrypoint (`main.go` atau `services/<mod>/cmd/http`), dan framework HTTP.
 - Jika memakai `fiber` / `gin` / `echo` dan `go.sum` belum ada, otomatis menjalankan `go mod tidy` sekali terlebih dahulu.
 - Meng-compile ke binary temporer lalu menjalankannya dengan `ADDR` sesuai `--addr`/`--port`, sehingga `Ctrl+C` mematikan server dengan bersih tanpa proses yatim (*orphan*).
 
-### 11. `vitru status` — Inspeksi State Project
+### 12. `vitru mcp` — Integrasi MCP Server untuk AI Agent
+
+Vitru menyediakan **Model Context Protocol (MCP) server** bawaan (JSON-RPC 2.0 lewat `stdio`, zero external dependency) sehingga AI coding agent (Antigravity, Claude Code, Cursor, Codex, Windsurf) bisa langsung memahami seluruh struktur project dalam hitungan milidetik dari `.vitru.json` **tanpa perlu melakukan scan seluruh direktori / membaca puluhan file**:
+
+```bash
+# Cetak snippet JSON siap tempel ke konfigurasi MCP client kamu:
+vitru mcp --print-config
+
+# Jalankan MCP stdio server (dipanggil otomatis oleh MCP client):
+vitru mcp --dir=/path/to/your/project
+```
+
+Contoh konfigurasi `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "vitru": {
+      "command": "vitru",
+      "args": ["mcp", "--dir", "/path/to/your/project"]
+    }
+  }
+}
+```
+
+> Setiap MCP tool juga menerima parameter opsional `dir`, sehingga satu server global `vitru mcp` bisa melayani banyak project Vitru sekaligus.
+
+**MCP Resources (read-only instan):**
+
+| URI | Isi |
+| --- | --- |
+| `vitru://project` | Overview lengkap project (arsitektur, HTTP framework, module, domain, atribut, key files, routes) langsung dari `.vitru.json` |
+| `vitru://swagger` | Spesifikasi OpenAPI 3.0.3 JSON (`docs/swagger.json` atau disintesis langsung dari `.vitru.json`) |
+
+**MCP Tools yang Tersedia (12 tools):**
+
+| Tool | Kategori | Fungsi |
+| --- | --- | --- |
+| `vitru_project_overview` | Read *(zero-scan)* | Ambil seluruh metadata arsitektur, module, domain, atribut, dan routes dari `.vitru.json` |
+| `vitru_module_map` | Read *(zero-scan)* | Ambil peta path file eksak 1 module + status SHA-256 `crud_integrity` (`clean` / `modified_files`) |
+| `vitru_list_routes` | Read *(zero-scan)* | Daftar seluruh endpoint HTTP + path file handler eksaknya |
+| `vitru_sync` | Action | Sinkronisasi `.vitru.json` (+ refresh Swagger jika aktif) dari perubahan kode manual via Go AST |
+| `vitru_init` | Action | Inisialisasi project baru (`arch`, `http`, `project`, `swagger`) |
+| `vitru_create_module` | Action | Scaffold module kosong atau one-shot CRUD (`init: "crud"`) |
+| `vitru_create_domain` | Action | Buat domain entity, errors, events, dan test |
+| `vitru_create_repo` | Action | Buat repository (+ CRUD/CQRS jika `init: "crud"`) |
+| `vitru_create_presentation` | Action | Buat presentation `http` / `cmd` |
+| `vitru_update_crud` | Action | Sinkronisasi CRUD dari perubahan domain (tetap dilindungi SHA-256 tamper guard) |
+| `vitru_generate_swagger` | Action | Generate/refresh OpenAPI 3.0 `docs/swagger.json` + embedded Swagger UI |
+| `vitru_migrate` | Action | Preview (`apply: false`, tulis `.md` tree) atau eksekusi (`apply: true`) migrasi arsitektur |
+
+### 13. `vitru status` — Inspeksi State Project
 
 ```bash
 vitru status
@@ -454,7 +516,7 @@ Project   : example.com/myapp
 Arch      : modular,cqrs,ddd (topology=modular, style=ddd, cqrs=true, ddd=true, event-driven=false)
 HTTP      : fiber
 Modules   :
-  - jenisfile | domains=[JenisFile] repos=[JenisFile(crud)] presentations=[http,cmd]
+  - product | domains=[Product] repos=[Product(crud)] presentations=[http,cmd]
 ```
 
 ---
@@ -477,6 +539,7 @@ Modules   :
 | `--init=crud` | - | Mengaktifkan scaffold CRUD lengkap pada `--module` atau `--create-repo` |
 | `--update-crud` | subcommand `update-crud` | Sinkronisasi ulang CRUD setelah domain diubah (ditolak jika file CRUD sudah diubah manual) |
 | `--swagger` | subcommand `swagger`, `docs` | Generate OpenAPI 3.0 `docs/swagger.json` + Swagger UI (`GET /swagger`, `/swagger/doc.json`) |
+| `--print-config` | - | Cetak konfigurasi JSON `mcpServers` siap tempel untuk `vitru mcp` |
 | `--type=command\|query` | - | Tipe custom usecase pada mode CQRS (default: `command`) |
 | `--preview` | - | Mode preview migrasi (tulis file `.md` tanpa ubah file project) |
 | `--apply` | - | Eksekusi migrasi arsitektur setelah meninjau preview |
@@ -591,10 +654,10 @@ File `.vitru.json` di root project menjadi *single source of truth* untuk semua 
   "swagger": true,
   "modules": [
     {
-      "name": "jenisfile",
+      "name": "product",
       "domains": [
         {
-          "name": "JenisFile",
+          "name": "Product",
           "attributes": [
             { "name": "Nama", "type": "string" },
             { "name": "Ukuran", "type": "int" }
@@ -603,15 +666,15 @@ File `.vitru.json` di root project menjadi *single source of truth* untuk semua 
       ],
       "repos": [
         {
-          "name": "JenisFile",
-          "domain": "JenisFile",
+          "name": "Product",
+          "domain": "Product",
           "init": "crud"
         }
       ],
       "presentations": ["http", "cmd"],
       "crud_checksums": {
-        "modules/jenisfile/infrastructure/JenisFileRepository.go": "<sha256>",
-        "modules/jenisfile/presentation/Http.go": "<sha256>"
+        "modules/product/infrastructure/ProductRepository.go": "<sha256>",
+        "modules/product/presentation/Http.go": "<sha256>"
       }
     }
   ]
@@ -622,7 +685,7 @@ File `.vitru.json` di root project menjadi *single source of truth* untuk semua 
 
 ## Contoh Struktur Output per Arsitektur
 
-Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`), `--init=crud`, dan `--create-presentation=http,cmd` (kecuali `modular,cqrs,ddd` memakai contoh `jenisfile`/`JenisFile`).
+Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`), `--init=crud`, dan `--create-presentation=http,cmd`.
 
 ### `modular,cqrs,ddd` *(Modular Monolith + CQRS + DDD)*
 
@@ -632,24 +695,24 @@ Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`)
 ├── go.mod
 ├── main.go
 ├── app/bootstrap.go
-├── cmd/jenisfile/main.go
+├── cmd/product/main.go
 ├── common/
 │   ├── domain/        (Entity, Error, IDomainEvent, Paged, Result, SearchFilter, UUID)
 │   ├── mediator/      (Mediator)
 │   └── presentation/  (HttpHelper)
 └── modules/
-    └── jenisfile/
+    └── product/
         ├── application/
-        │   ├── CreateJenisFile/  (Command, CommandHandler, CommandValidation)
-        │   ├── UpdateJenisFile/  (Command, CommandHandler, CommandValidation)
-        │   ├── DeleteJenisFile/  (Command, CommandHandler, CommandValidation)
-        │   ├── GetJenisFile/     (GetJenisFileByUuidQuery, GetJenisFileByUuidQueryHandler)
-        │   └── GetAllJenisFiles/ (GetAllJenisFilesQuery, GetAllJenisFilesQueryHandler)
-        ├── applicationtest/JenisFileApplication_test.go
-        ├── domain/        (JenisFile, JenisFileErrors, IJenisFileRepository)
-        ├── domaintest/JenisFile_test.go
-        ├── event/         (JenisFileCreatedEvent, JenisFileUpdatedEvent)
-        ├── infrastructure/(JenisFileRepository, JenisFileMediator)
+        │   ├── CreateProduct/  (Command, CommandHandler, CommandValidation)
+        │   ├── UpdateProduct/  (Command, CommandHandler, CommandValidation)
+        │   ├── DeleteProduct/  (Command, CommandHandler, CommandValidation)
+        │   ├── GetProduct/     (GetProductByUuidQuery, GetProductByUuidQueryHandler)
+        │   └── GetAllProducts/ (GetAllProductsQuery, GetAllProductsQueryHandler)
+        ├── applicationtest/ProductApplication_test.go
+        ├── domain/        (Product, ProductErrors, IProductRepository)
+        ├── domaintest/Product_test.go
+        ├── event/         (ProductCreatedEvent, ProductUpdatedEvent)
+        ├── infrastructure/(ProductRepository, ProductMediator)
         └── presentation/  (Http, Http_test, Cmd)
 ```
 
@@ -915,7 +978,7 @@ Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`)
 
 Vitru dibangun dengan mengambil inspirasi dari beberapa project dan referensi berikut:
 
-- **Riset & Sintesis Pola Arsitektur Go (Modular Monolith, CQRS, DDD)** — Struktur arsitektur `modular,cqrs,ddd` (pemisahan `domain/`, `event/`, `application/<Action>/` berisi `Command`/`Query` + `Handler` + `Validation`, `infrastructure/` berisi `Repository` + `Mediator`, `presentation/`, `domaintest/`, `applicationtest/`, serta *shared kernel* `common/domain`: `Entity`, `Result`/`ResultValue`, `Error`, `Paged`, `SearchFilter`, `IDomainEvent`) dirumuskan dari hasil riset penerapan *Clean / DDD / CQRS Modular Monolith* di ekosistem Go dan .NET.
+- **Riset & Sintesis Pola Arsitektur Go (Modular Monolith, CQRS, DDD)** — Struktur arsitektur `modular,cqrs,ddd` (pemisahan `domain/`, `event/`, `application/<Action>/` berisi `Command`/`Query` + `Handler` + `Validation`, `infrastructure/` berisi `Repository` + `Mediator`, `presentation/`, `domaintest/`, `applicationtest/`, serta *shared kernel* `common/domain`: `Entity`, `Result`/`ResultValue`, `Error`, `Paged`, `SearchFilter`, `IDomainEvent`) dirumuskan dari hasil riset penerapan *Clean / DDD / CQRS Modular Monolith* di ekosistem Go
 - **[Laravel / Artisan](https://github.com/laravel/laravel)** *(Taylor Otwell)* — Inspirasi utama untuk *developer experience* CLI: scaffolding satu perintah (`--init=crud`), `vitru serve --port=... --addr=...` ala `php artisan serve`, serta filosofi penamaan produk (*Cair Paravel → Laravel*, *Vitruvius → Vitru*).
 - **[mehdihadeli/go-mediatr](https://github.com/mehdihadeli/go-mediatr)** — Inspirasi pola generic `RegisterRequestHandler[TReq, TRes]` dan `Send[TReq, TRes]` pada `common/mediator` zero-dependency bawaan Vitru.
 - **Ekosistem HTTP Framework Go yang Didukung:**

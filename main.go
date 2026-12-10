@@ -10,6 +10,7 @@ import (
 	"github.com/adamf0/vitru/internal/cli"
 	"github.com/adamf0/vitru/internal/config"
 	"github.com/adamf0/vitru/internal/generator"
+	"github.com/adamf0/vitru/internal/mcp"
 	"github.com/adamf0/vitru/internal/serve"
 )
 
@@ -55,7 +56,7 @@ func run(args []string) error {
 		return printStatus(opts.Dir)
 	}
 
-	if opts.Command != "" && opts.Command != "init" && opts.Command != "migrate" && opts.Command != "update-crud" && opts.Command != "serve" && opts.Command != "swagger" && opts.Command != "docs" {
+	if opts.Command != "" && opts.Command != "init" && opts.Command != "migrate" && opts.Command != "update-crud" && opts.Command != "serve" && opts.Command != "start" && opts.Command != "sync" && opts.Command != "swagger" && opts.Command != "docs" && opts.Command != "mcp" {
 		return fmt.Errorf("unknown command %q; run `vitru --help` for usage", opts.Command)
 	}
 
@@ -117,6 +118,18 @@ func run(args []string) error {
 		return nil
 	}
 
+	if opts.Command == "mcp" {
+		if opts.PrintConfig {
+			snippet, err := mcp.ConfigSnippetJSON(opts.Dir)
+			if err != nil {
+				return err
+			}
+			fmt.Print(snippet)
+			return nil
+		}
+		return mcp.NewServer(opts.Dir).Serve(os.Stdin, os.Stdout)
+	}
+
 	if opts.Command == "swagger" || opts.Command == "docs" {
 		rep, err := generator.GenerateSwagger(generator.SwaggerOptions{
 			Dir:    opts.Dir,
@@ -130,7 +143,19 @@ func run(args []string) error {
 		return nil
 	}
 
-	if opts.Command == "serve" {
+	if opts.Command == "sync" {
+		res, err := generator.SyncProject(generator.SyncOptions{
+			Dir:    opts.Dir,
+			Module: opts.Module,
+		})
+		if err != nil {
+			return err
+		}
+		printSyncResult(res)
+		return nil
+	}
+
+	if opts.Command == "serve" || opts.Command == "start" {
 		return serve.Run(serve.Options{
 			Dir:    opts.Dir,
 			Module: opts.Module,
@@ -298,6 +323,47 @@ func printReport(rep *generator.Report) {
 	}
 }
 
+func printSyncResult(res *generator.SyncResult) {
+	if res == nil {
+		return
+	}
+	for _, w := range res.Warnings {
+		fmt.Fprintf(os.Stderr, "  WARN    %s\n", w)
+	}
+	if !res.Changed && !res.SwaggerRefreshed {
+		fmt.Printf("%s is already in sync.\n", config.FileName)
+		return
+	}
+	fmt.Printf("Synced %s (%s)\n", config.FileName, res.Summary())
+	for _, m := range res.ModulesAdded {
+		fmt.Printf("  + module  %s\n", m)
+	}
+	for _, m := range res.ModulesRemoved {
+		fmt.Printf("  - module  %s\n", m)
+	}
+	for _, d := range res.DomainsAdded {
+		fmt.Printf("  + domain  %s\n", d)
+	}
+	for _, d := range res.DomainsUpdated {
+		fmt.Printf("  ~ domain  %s\n", d)
+	}
+	for _, d := range res.DomainsRemoved {
+		fmt.Printf("  - domain  %s\n", d)
+	}
+	for _, r := range res.ReposAdded {
+		fmt.Printf("  + repo    %s\n", r)
+	}
+	for _, r := range res.ReposRemoved {
+		fmt.Printf("  - repo    %s\n", r)
+	}
+	for _, p := range res.PresentationsChanged {
+		fmt.Printf("  ~ pres    %s\n", p)
+	}
+	if res.SwaggerRefreshed {
+		fmt.Println("  ~ swagger docs/swagger.json")
+	}
+}
+
 func printMigrateResult(res *generator.MigrateResult) {
 	fromStr := strings.Join(res.FromArch, ",")
 	toStr := strings.Join(res.ToArch, ",")
@@ -378,25 +444,25 @@ USAGE:
      vitru init --arch=modular,cqrs,ddd --http=fiber [--project=github.com/me/myapp] [--dir=./myapp]
 
   2. Scaffold module (empty skeleton, or full CRUD in one shot with --init=crud):
-     vitru --module=jenisfile
+     vitru --module=product
      vitru --module=account --init=crud [attribute=nama:string,email:string]
 
   3. Create domain (+ events & domain test):
-     vitru --module=jenisfile --create-domain JenisFile attribute=nama:string,ukuran:int
+     vitru --module=product --create-domain Product attribute=nama:string,ukuran:int
 
   4. Create repository (+ CRUD / CQRS handlers when --init=crud):
-     vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile --init=crud
+     vitru --module=product --create-repo=Product --domain=Product --init=crud
 
   5. Create presentation (http, cmd, or http,cmd):
-     vitru --module=jenisfile --create-presentation=http,cmd [--domain=JenisFile]
+     vitru --module=product --create-presentation=http,cmd [--domain=Product]
 
   6. Sync/update CRUD after editing domain (blocked automatically if CRUD files were modified):
-     vitru --module=jenisfile --update-crud
-     vitru update-crud --module=jenisfile
+     vitru --module=product --update-crud
+     vitru update-crud --module=product
 
   7. Create custom domain event or usecase:
-     vitru --module=jenisfile --create-event=JenisFileArchived
-     vitru --module=jenisfile --create-usecase=ApproveJenisFile --type=command
+     vitru --module=product --create-event=ProductArchived
+     vitru --module=product --create-usecase=ApproveProduct --type=command
 
   8. Migrate whole project to another architecture (with before/after .md tree preview):
      vitru migrate --arch=modular,cqrs,ddd --preview [--out=migration-preview.md]
@@ -405,15 +471,24 @@ USAGE:
   9. Generate OpenAPI 3.0 / Swagger docs (GET /swagger & GET /swagger/doc.json):
      vitru swagger [--module=<service>]
 
-  10. Run HTTP server (Laravel-style serve; works for stdlib, fiber, gin, echo & microservices):
-     vitru serve [--port=3000] [--addr=127.0.0.1] [--module=<service>]
+  10. Sync .vitru.json from manual Go code edits (read-only on your code; also runs automatically on serve/start):
+     vitru sync
 
-  11. Inspect project state:
+  11. Run HTTP server (Laravel-style serve; auto-syncs .vitru.json before build):
+     vitru serve [--port=3000] [--addr=127.0.0.1] [--module=<service>]
+     vitru start [--port=3000] [--addr=127.0.0.1] [--module=<service>]
+
+  12. Run MCP stdio server for AI coding agents (zero full-file scanning):
+     vitru mcp [--dir=.]
+     vitru mcp --print-config
+
+  13. Inspect project state:
      vitru status
 
 FLAGS:
   --http=<fw>     HTTP framework: stdlib, fiber, gin, echo (alias: --framework)
   --swagger       Enable/generate OpenAPI 3.0 Swagger docs (also: vitru swagger)
+  --print-config  Print ready-to-paste mcpServers JSON for vitru mcp
   --port=<num>    Server port for vitru serve (default: 8080)
   --addr=<host>   Bind address/host for vitru serve (alias: --host, e.g. 127.0.0.1)
   --update-crud   Regenerate CRUD from updated domain (only if CRUD files are untouched)

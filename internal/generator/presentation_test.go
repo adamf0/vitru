@@ -19,10 +19,10 @@ func TestCreatePresentation_HTTPAndCMD_AllArchitectures(t *testing.T) {
 		{
 			name:   "modular_cqrs_ddd",
 			arch:   "modular,cqrs,ddd",
-			module: "jenisfile",
-			domain: "JenisFile",
+			module: "product",
+			domain: "Product",
 			attrs:  "nama:string,ukuran:int,aktif:bool,tanggal:time",
-			cmdPkg: "./cmd/jenisfile",
+			cmdPkg: "./cmd/product",
 		},
 		{
 			name:   "hexagonal",

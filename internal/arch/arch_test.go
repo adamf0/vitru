@@ -64,20 +64,20 @@ func TestModularCQRSDDDLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := spec.Layout("example.com/myapp", "jenisfile")
-	if l.DomainRel != filepath.Join("modules", "jenisfile", "domain") {
+	l := spec.Layout("example.com/myapp", "product")
+	if l.DomainRel != filepath.Join("modules", "product", "domain") {
 		t.Fatalf("unexpected domain rel: %s", l.DomainRel)
 	}
-	if l.EventRel != filepath.Join("modules", "jenisfile", "event") {
+	if l.EventRel != filepath.Join("modules", "product", "event") {
 		t.Fatalf("unexpected event rel: %s", l.EventRel)
 	}
-	if l.AppRel != filepath.Join("modules", "jenisfile", "application") {
+	if l.AppRel != filepath.Join("modules", "product", "application") {
 		t.Fatalf("unexpected app rel: %s", l.AppRel)
 	}
-	if l.InfraRel != filepath.Join("modules", "jenisfile", "infrastructure") {
+	if l.InfraRel != filepath.Join("modules", "product", "infrastructure") {
 		t.Fatalf("unexpected infra rel: %s", l.InfraRel)
 	}
-	if l.HttpRel != filepath.Join("modules", "jenisfile", "presentation") {
+	if l.HttpRel != filepath.Join("modules", "product", "presentation") {
 		t.Fatalf("unexpected presentation rel: %s", l.HttpRel)
 	}
 }

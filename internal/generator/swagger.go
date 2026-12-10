@@ -142,7 +142,7 @@ func writeSwaggerArtifacts(w *Writer, cfg *config.ProjectConfig, spec arch.Spec,
 }
 
 func emitSwaggerDir(w *Writer, docsRel, title string, modules []config.ModuleSpec, hs httpSpec) error {
-	doc := buildOpenAPISpec(title, modules)
+	doc := BuildOpenAPISpec(title, modules)
 	rawJSON, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal swagger.json: %w", err)
@@ -166,7 +166,7 @@ func emitSwaggerDir(w *Writer, docsRel, title string, modules []config.ModuleSpe
 	return w.WriteGenerated(filepath.Join(docsRel, "docs.go"), docsGo)
 }
 
-func buildOpenAPISpec(title string, modules []config.ModuleSpec) map[string]any {
+func BuildOpenAPISpec(title string, modules []config.ModuleSpec) map[string]any {
 	paths := map[string]any{}
 	schemas := map[string]any{
 		"UUIDResponse": map[string]any{

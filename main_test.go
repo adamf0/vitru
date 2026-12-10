@@ -45,10 +45,10 @@ func TestCLI_EndToEnd_UserWorkflow(t *testing.T) {
 
 	// Exact workflow using explicit `init` + standalone `--module=...` skeleton
 	runCLI("init", "--arch=modular,cqrs,ddd", "--project=example.com/myapp")
-	runCLI("--module=jenisfile")
-	runCLI("--module=jenisfile", "--create-domain", "JenisFile", "attribute=nama:string,deskripsi:string")
-	runCLI("--module=jenisfile", "--create-repo=JenisFile", "--domain=JenisFile", "--init=crud")
-	runCLI("--module=jenisfile", "--create-presentation=http,cmd")
+	runCLI("--module=product")
+	runCLI("--module=product", "--create-domain", "Product", "attribute=nama:string,deskripsi:string")
+	runCLI("--module=product", "--create-repo=Product", "--domain=Product", "--init=crud")
+	runCLI("--module=product", "--create-presentation=http,cmd")
 
 	// Second module in the same modular project
 	runCLI("--module=user")
@@ -60,7 +60,7 @@ func TestCLI_EndToEnd_UserWorkflow(t *testing.T) {
 	runCLI("--module=health", "--create-presentation=http,cmd")
 
 	statusOut := runCLI("status")
-	for _, want := range []string{"example.com/myapp", "modular,cqrs,ddd", "jenisfile", "user", "health"} {
+	for _, want := range []string{"example.com/myapp", "modular,cqrs,ddd", "product", "user", "health"} {
 		if !strings.Contains(statusOut, want) {
 			t.Fatalf("status output missing %q:\n%s", want, statusOut)
 		}
@@ -74,31 +74,31 @@ func TestCLI_EndToEnd_UserWorkflow(t *testing.T) {
 		"common/domain/SearchFilter.go",
 		"common/domain/IDomainEvent.go",
 		"common/mediator/Mediator.go",
-		"modules/jenisfile/domain/JenisFile.go",
-		"modules/jenisfile/domain/JenisFileErrors.go",
-		"modules/jenisfile/domain/IJenisFileRepository.go",
-		"modules/jenisfile/event/JenisFileCreatedEvent.go",
-		"modules/jenisfile/event/JenisFileUpdatedEvent.go",
-		"modules/jenisfile/application/CreateJenisFile/CreateJenisFileCommand.go",
-		"modules/jenisfile/application/CreateJenisFile/CreateJenisFileCommandHandler.go",
-		"modules/jenisfile/application/CreateJenisFile/CreateJenisFileCommandValidation.go",
-		"modules/jenisfile/application/UpdateJenisFile/UpdateJenisFileCommand.go",
-		"modules/jenisfile/application/UpdateJenisFile/UpdateJenisFileCommandHandler.go",
-		"modules/jenisfile/application/UpdateJenisFile/UpdateJenisFileCommandValidation.go",
-		"modules/jenisfile/application/DeleteJenisFile/DeleteJenisFileCommand.go",
-		"modules/jenisfile/application/DeleteJenisFile/DeleteJenisFileCommandHandler.go",
-		"modules/jenisfile/application/DeleteJenisFile/DeleteJenisFileCommandValidation.go",
-		"modules/jenisfile/application/GetJenisFile/GetJenisFileByUuidQuery.go",
-		"modules/jenisfile/application/GetJenisFile/GetJenisFileByUuidQueryHandler.go",
-		"modules/jenisfile/application/GetAllJenisFiles/GetAllJenisFilesQuery.go",
-		"modules/jenisfile/application/GetAllJenisFiles/GetAllJenisFilesQueryHandler.go",
-		"modules/jenisfile/infrastructure/JenisFileRepository.go",
-		"modules/jenisfile/infrastructure/JenisFileMediator.go",
-		"modules/jenisfile/presentation/Http.go",
-		"modules/jenisfile/presentation/Cmd.go",
-		"modules/jenisfile/domaintest/JenisFile_test.go",
-		"modules/jenisfile/applicationtest/JenisFileApplication_test.go",
-		"cmd/jenisfile/main.go",
+		"modules/product/domain/Product.go",
+		"modules/product/domain/ProductErrors.go",
+		"modules/product/domain/IProductRepository.go",
+		"modules/product/event/ProductCreatedEvent.go",
+		"modules/product/event/ProductUpdatedEvent.go",
+		"modules/product/application/CreateProduct/CreateProductCommand.go",
+		"modules/product/application/CreateProduct/CreateProductCommandHandler.go",
+		"modules/product/application/CreateProduct/CreateProductCommandValidation.go",
+		"modules/product/application/UpdateProduct/UpdateProductCommand.go",
+		"modules/product/application/UpdateProduct/UpdateProductCommandHandler.go",
+		"modules/product/application/UpdateProduct/UpdateProductCommandValidation.go",
+		"modules/product/application/DeleteProduct/DeleteProductCommand.go",
+		"modules/product/application/DeleteProduct/DeleteProductCommandHandler.go",
+		"modules/product/application/DeleteProduct/DeleteProductCommandValidation.go",
+		"modules/product/application/GetProduct/GetProductByUuidQuery.go",
+		"modules/product/application/GetProduct/GetProductByUuidQueryHandler.go",
+		"modules/product/application/GetAllProducts/GetAllProductsQuery.go",
+		"modules/product/application/GetAllProducts/GetAllProductsQueryHandler.go",
+		"modules/product/infrastructure/ProductRepository.go",
+		"modules/product/infrastructure/ProductMediator.go",
+		"modules/product/presentation/Http.go",
+		"modules/product/presentation/Cmd.go",
+		"modules/product/domaintest/Product_test.go",
+		"modules/product/applicationtest/ProductApplication_test.go",
+		"cmd/product/main.go",
 		"app/bootstrap.go",
 		"main.go",
 	}
@@ -116,7 +116,7 @@ func TestCLI_EndToEnd_UserWorkflow(t *testing.T) {
 		}
 	}
 
-	cliCmd := exec.Command("go", "run", "./cmd/jenisfile", "create", "--nama=PDF", "--deskripsi=Dokumen")
+	cliCmd := exec.Command("go", "run", "./cmd/product", "create", "--nama=PDF", "--deskripsi=Dokumen")
 	cliCmd.Dir = projDir
 	out, err := cliCmd.CombinedOutput()
 	if err != nil {
@@ -162,7 +162,7 @@ func TestCLI_EndToEnd_ArchMismatchAndMigratePreviewApply(t *testing.T) {
 	}
 
 	// 2. Attempting to create a module with a different --arch=modular MUST fail with migrate guidance
-	cmd := exec.Command(binPath, "--module=jenisfile", "--arch=modular")
+	cmd := exec.Command(binPath, "--module=product", "--arch=modular")
 	cmd.Dir = projDir
 	out, err := cmd.CombinedOutput()
 	if err == nil {
@@ -425,5 +425,144 @@ func TestCLI_EndToEnd_Serve(t *testing.T) {
 				t.Fatalf("unexpected /swagger UI status=%d body=%s", uiResp.StatusCode, string(uiBody))
 			}
 		})
+	}
+}
+
+func TestCLI_EndToEnd_MCPStdio(t *testing.T) {
+	binPath := buildTestBinary(t)
+	projDir := filepath.Join(t.TempDir(), "mcpcli")
+	if err := os.MkdirAll(projDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify --print-config outputs valid JSON snippet
+	cfgCmd := exec.Command(binPath, "mcp", "--print-config", "--dir="+projDir)
+	cfgOut, err := cfgCmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(cfgOut), `"mcpServers"`) || !strings.Contains(string(cfgOut), `"vitru"`) {
+		t.Fatalf("`vitru mcp --print-config` failed: err=%v out=%s", err, string(cfgOut))
+	}
+
+	// Pipe live MCP initialize + vitru_init + vitru_create_module + vitru_project_overview over stdio
+	payload := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"vitru_init","arguments":{"arch":"mvc","project":"example.com/mcpcli"}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"vitru_create_module","arguments":{"module":"account","init":"crud","attribute":"nama:string"}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"vitru_project_overview","arguments":{}}}`,
+	}, "\n") + "\n"
+
+	mcpCmd := exec.Command(binPath, "mcp", "--dir="+projDir)
+	mcpCmd.Stdin = strings.NewReader(payload)
+	out, err := mcpCmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("`vitru mcp` stdio failed: %v\n%s", err, string(out))
+	}
+	outStr := string(out)
+	for _, want := range []string{`"serverInfo":{"name":"vitru"`, `example.com/mcpcli`, `account`, `/accounts`} {
+		if !strings.Contains(outStr, want) {
+			t.Fatalf("MCP stdio output missing %q:\n%s", want, outStr)
+		}
+	}
+}
+
+func TestCLI_EndToEnd_StartAutoSyncAndSyncCLI(t *testing.T) {
+	binPath := buildTestBinary(t)
+	projDir := filepath.Join(t.TempDir(), "startsync")
+	if err := os.MkdirAll(projDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, args := range [][]string{
+		{"init", "--arch=mvc", "--project=example.com/startsync", "--swagger"},
+		{"--module=account", "--init=crud", "attribute=nama:string"},
+	} {
+		c := exec.Command(binPath, args...)
+		c.Dir = projDir
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("vitru %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+
+	// 1. Manually add a field to Account.go and create a brand-new root domain internal/models/Order.go
+	accPath := filepath.Join(projDir, "internal/account/models/Account.go")
+	accRaw, err := os.ReadFile(accPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editedAcc := strings.Replace(string(accRaw), "Nama string `json:\"nama\"`", "Nama  string `json:\"nama\"`\n\tEmail string `json:\"email\"`", 1)
+	if err := os.WriteFile(accPath, []byte(editedAcc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	orderPath := filepath.Join(projDir, "internal/models/Order.go")
+	if err := os.MkdirAll(filepath.Dir(orderPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(orderPath, []byte("package models\n\ntype Order struct {\n\tCode string\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Run `vitru start` -> must auto-sync .vitru.json + refresh docs/swagger.json before serving!
+	port := freeLocalPort(t)
+	srv := exec.Command(binPath, "start", "--addr=127.0.0.1", fmt.Sprintf("--port=%d", port))
+	srv.Dir = projDir
+	var logs bytes.Buffer
+	srv.Stdout = &logs
+	srv.Stderr = &logs
+	if err := srv.Start(); err != nil {
+		t.Fatalf("start `vitru start` failed: %v", err)
+	}
+	defer func() {
+		_ = srv.Process.Signal(os.Interrupt)
+		done := make(chan error, 1)
+		go func() { done <- srv.Wait() }()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			_ = srv.Process.Kill()
+			<-done
+		}
+	}()
+
+	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
+	client := &http.Client{Timeout: 2 * time.Second}
+	var docBody []byte
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		resp, err := client.Get(baseURL + "/swagger/doc.json")
+		if err == nil {
+			docBody, _ = io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				break
+			}
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	if !strings.Contains(string(docBody), `"email"`) {
+		t.Fatalf("expected live /swagger/doc.json from `vitru start` to include synced 'email' field; got:\n%s\nlogs:\n%s", string(docBody), logs.String())
+	}
+
+	// Verify .vitru.json now contains both Order and Account.Email.
+	cfgRaw, err := os.ReadFile(filepath.Join(projDir, ".vitru.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"Order"`, `"Email"`, `"Synced .vitru.json"`} {
+		haystack := string(cfgRaw)
+		if want == `"Synced .vitru.json"` {
+			haystack = logs.String()
+			want = "Synced .vitru.json"
+		}
+		if !strings.Contains(haystack, want) {
+			t.Fatalf("expected %q after `vitru start`; .vitru.json:\n%s\nlogs:\n%s", want, string(cfgRaw), logs.String())
+		}
+	}
+
+	// 3. Running `vitru sync` afterwards should report already in sync.
+	syncCmd := exec.Command(binPath, "sync")
+	syncCmd.Dir = projDir
+	syncOut, err := syncCmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(syncOut), "already in sync") {
+		t.Fatalf("expected idempotent `vitru sync`, err=%v out=%s", err, string(syncOut))
 	}
 }

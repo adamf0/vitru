@@ -21,7 +21,7 @@ func TestSwagger_AllFrameworksAndTopologies(t *testing.T) {
 			name:     "stdlib_modular_cqrs_ddd",
 			arch:     "modular,cqrs,ddd",
 			httpFW:   "stdlib",
-			module:   "jenisfile",
+			module:   "product",
 			attrs:    "nama:string,ukuran:int,aktif:bool,tanggal:time",
 			specPath: "docs/swagger.json",
 		},

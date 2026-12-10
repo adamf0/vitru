@@ -176,7 +176,7 @@ type ModuleLayout struct {
 	CommonImport  string // e.g. "myapp/common"
 	KernelRel     string // for microkernel: "kernel"
 	KernelImport  string // for microkernel: "myapp/kernel"
-	BaseRel       string // e.g. "modules/jenisfile", "services/jenisfile/internal", "plugins/jenisfile", "features", or "internal"
+	BaseRel       string // e.g. "modules/product", "services/product/internal", "plugins/product", "features", or "internal"
 	BaseImport    string // Go import path of BaseRel (used for microkernel Plugin.go)
 	DomainRel     string
 	DomainPkg     string

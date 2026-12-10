@@ -18,10 +18,10 @@ func TestInitModule_RejectsArchMismatchWithMigrateGuidance(t *testing.T) {
 	}
 
 	// Same arch (or omitted --arch) succeeds
-	if _, err := InitModule(ModuleOptions{Dir: dir, Module: "jenisfile"}); err != nil {
+	if _, err := InitModule(ModuleOptions{Dir: dir, Module: "product"}); err != nil {
 		t.Fatalf("expected InitModule with saved project arch to succeed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "internal/jenisfile/models/.gitkeep")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "internal/product/models/.gitkeep")); err != nil {
 		t.Fatalf("expected mvc skeleton dir: %v", err)
 	}
 
