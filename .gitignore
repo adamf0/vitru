@@ -1,0 +1,7 @@
+.DS_Store
+vitru
+*.exe
+*.test
+*.out
+coverage.txt
+migration-preview.md
