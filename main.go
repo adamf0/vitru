@@ -55,7 +55,7 @@ func run(args []string) error {
 		return printStatus(opts.Dir)
 	}
 
-	if opts.Command != "" && opts.Command != "init" && opts.Command != "migrate" && opts.Command != "update-crud" && opts.Command != "serve" {
+	if opts.Command != "" && opts.Command != "init" && opts.Command != "migrate" && opts.Command != "update-crud" && opts.Command != "serve" && opts.Command != "swagger" && opts.Command != "docs" {
 		return fmt.Errorf("unknown command %q; run `vitru --help` for usage", opts.Command)
 	}
 
@@ -84,6 +84,7 @@ func run(args []string) error {
 			Arch:    opts.Arch,
 			HTTP:    httpFW,
 			Project: opts.Project,
+			Swagger: opts.Swagger,
 			Force:   opts.Force,
 		})
 		if err != nil {
@@ -113,6 +114,19 @@ func run(args []string) error {
 			return err
 		}
 		printMigrateResult(res)
+		return nil
+	}
+
+	if opts.Command == "swagger" || opts.Command == "docs" {
+		rep, err := generator.GenerateSwagger(generator.SwaggerOptions{
+			Dir:    opts.Dir,
+			Module: opts.Module,
+		})
+		if err != nil {
+			return err
+		}
+		printReport(rep)
+		fmt.Println("\nSwagger endpoints ready: GET /swagger (UI) and GET /swagger/doc.json (OpenAPI 3.0)")
 		return nil
 	}
 
@@ -158,6 +172,9 @@ func run(args []string) error {
 	if opts.UpdateCRUD {
 		createActions++
 	}
+	if opts.Swagger && opts.Arch == "" {
+		createActions++
+	}
 
 	if createActions > 1 {
 		return fmt.Errorf("specify one action per command (e.g. --create-domain, --create-repo, --create-presentation, --create-event, or --create-usecase)")
@@ -188,6 +205,7 @@ func run(args []string) error {
 			Arch:    opts.Arch,
 			HTTP:    httpFW,
 			Project: opts.Project,
+			Swagger: opts.Swagger,
 			Force:   opts.Force,
 		})
 		if err == nil && httpFW != config.HTTPStdlib {
@@ -244,6 +262,16 @@ func run(args []string) error {
 			Domain:    opts.Domain,
 			Attribute: opts.Attribute,
 		})
+	case opts.Swagger:
+		rep, err = generator.GenerateSwagger(generator.SwaggerOptions{
+			Dir:    opts.Dir,
+			Module: opts.Module,
+		})
+		if err == nil {
+			printReport(rep)
+			fmt.Println("\nSwagger endpoints ready: GET /swagger (UI) and GET /swagger/doc.json (OpenAPI 3.0)")
+			return nil
+		}
 	default:
 		return fmt.Errorf("no action specified; run `vitru --help` for usage")
 	}
@@ -299,6 +327,9 @@ func printStatus(dir string) error {
 	fmt.Printf("Arch      : %s (topology=%s, style=%s, cqrs=%v, ddd=%v, event-driven=%v)\n",
 		strings.Join(cfg.Arch, ","), spec.Topology, spec.Style, spec.CQRS, spec.DDD, spec.EventDriven)
 	fmt.Printf("HTTP      : %s\n", cfg.HTTPFramework())
+	if cfg.Swagger {
+		fmt.Println("Swagger   : enabled (GET /swagger, GET /swagger/doc.json)")
+	}
 	if len(cfg.Modules) == 0 {
 		fmt.Println("Modules   : (none)")
 		return nil
@@ -371,14 +402,18 @@ USAGE:
      vitru migrate --arch=modular,cqrs,ddd --preview [--out=migration-preview.md]
      vitru migrate --arch=modular,cqrs,ddd --apply
 
-  9. Run HTTP server (Laravel-style serve; works for stdlib, fiber, gin, echo & microservices):
+  9. Generate OpenAPI 3.0 / Swagger docs (GET /swagger & GET /swagger/doc.json):
+     vitru swagger [--module=<service>]
+
+  10. Run HTTP server (Laravel-style serve; works for stdlib, fiber, gin, echo & microservices):
      vitru serve [--port=3000] [--addr=127.0.0.1] [--module=<service>]
 
-  10. Inspect project state:
+  11. Inspect project state:
      vitru status
 
 FLAGS:
   --http=<fw>     HTTP framework: stdlib, fiber, gin, echo (alias: --framework)
+  --swagger       Enable/generate OpenAPI 3.0 Swagger docs (also: vitru swagger)
   --port=<num>    Server port for vitru serve (default: 8080)
   --addr=<host>   Bind address/host for vitru serve (alias: --host, e.g. 127.0.0.1)
   --update-crud   Regenerate CRUD from updated domain (only if CRUD files are untouched)

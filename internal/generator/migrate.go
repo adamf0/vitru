@@ -204,6 +204,7 @@ func stageTargetProject(srcDir, stageDir string, cfg *config.ProjectConfig, oldS
 		Arch:    strings.Join(newSpec.Raw, ","),
 		HTTP:    cfg.HTTPFramework(),
 		Project: cfg.Project,
+		Swagger: cfg.Swagger,
 	}); err != nil {
 		return err
 	}
@@ -300,6 +301,9 @@ func oldManagedPaths(cfg *config.ProjectConfig, oldSpec, newSpec arch.Spec) []st
 	}
 	if oldSpec.Topology != arch.TopologyMicroservices {
 		roots = append(roots, "app/bootstrap.go")
+		if cfg.Swagger {
+			roots = append(roots, "docs")
+		}
 	}
 	if oldSpec.Topology != arch.TopologyMicroservices && newSpec.Topology == arch.TopologyMicroservices {
 		roots = append(roots, "main.go")

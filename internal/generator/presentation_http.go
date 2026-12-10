@@ -67,6 +67,14 @@ func Module{{.Domain}}(router *fiber.App) {
 	router.Get("/{{.RoutePlural}}", GetAll{{.DomainPlural}}HandlerFunc)
 }
 
+// Create{{.Domain}}HandlerFunc godoc
+// @Summary Create new {{.Domain}}
+// @Tags {{.Domain}}
+// @Accept json
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} commonpres.ErrorResponse
+// @Router /{{.Route}} [post]
 func Create{{.Domain}}HandlerFunc(c *fiber.Ctx) error {
 {{- if .Attrs}}
 	var p {{.Domain}}Payload
@@ -86,6 +94,16 @@ func Create{{.Domain}}HandlerFunc(c *fiber.Ctx) error {
 	return commonpres.JsonUUID(c, uid)
 }
 
+// Update{{.Domain}}HandlerFunc godoc
+// @Summary Update existing {{.Domain}}
+// @Tags {{.Domain}}
+// @Accept json
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} commonpres.ErrorResponse
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [put]
 func Update{{.Domain}}HandlerFunc(c *fiber.Ctx) error {
 {{- if .Attrs}}
 	var p {{.Domain}}Payload
@@ -106,6 +124,14 @@ func Update{{.Domain}}HandlerFunc(c *fiber.Ctx) error {
 	return commonpres.JsonUUID(c, uid)
 }
 
+// Delete{{.Domain}}HandlerFunc godoc
+// @Summary Delete {{.Domain}}
+// @Tags {{.Domain}}
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} map[string]string
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [delete]
 func Delete{{.Domain}}HandlerFunc(c *fiber.Ctx) error {
 	cmd := del.Delete{{.Domain}}Command{Uuid: c.Params("uuid")}
 	uid, err := commonmediator.Send[del.Delete{{.Domain}}Command, string](c.UserContext(), cmd)
@@ -115,6 +141,14 @@ func Delete{{.Domain}}HandlerFunc(c *fiber.Ctx) error {
 	return commonpres.JsonUUID(c, uid)
 }
 
+// Get{{.Domain}}HandlerFunc godoc
+// @Summary Get {{.Domain}} by UUID
+// @Tags {{.Domain}}
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} dom.{{.Domain}}
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [get]
 func Get{{.Domain}}HandlerFunc(c *fiber.Ctx) error {
 	q := get.Get{{.Domain}}ByUuidQuery{Uuid: c.Params("uuid")}
 	item, err := commonmediator.Send[get.Get{{.Domain}}ByUuidQuery, *dom.{{.Domain}}](c.UserContext(), q)
@@ -124,6 +158,16 @@ func Get{{.Domain}}HandlerFunc(c *fiber.Ctx) error {
 	return commonpres.WriteJSON(c, fiber.StatusOK, item)
 }
 
+// GetAll{{.DomainPlural}}HandlerFunc godoc
+// @Summary List {{.DomainPlural}}
+// @Tags {{.Domain}}
+// @Produce json
+// @Param page query int false "Page number"
+// @Param limit query int false "Items per page"
+// @Param search query string false "Search keyword"
+// @Param filters query string false "Filters (field:op:value;...)"
+// @Success 200 {object} commondomain.Paged[dom.{{.Domain}}]
+// @Router /{{.RoutePlural}} [get]
 func GetAll{{.DomainPlural}}HandlerFunc(c *fiber.Ctx) error {
 	page := c.QueryInt("page", 1)
 	if page < 1 {
@@ -285,6 +329,14 @@ func Module{{.Domain}}(router *gin.Engine) {
 	router.GET("/{{.RoutePlural}}", GetAll{{.DomainPlural}}HandlerFunc)
 }
 
+// Create{{.Domain}}HandlerFunc godoc
+// @Summary Create new {{.Domain}}
+// @Tags {{.Domain}}
+// @Accept json
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} commonpres.ErrorResponse
+// @Router /{{.Route}} [post]
 func Create{{.Domain}}HandlerFunc(c *gin.Context) {
 {{- if .Attrs}}
 	var p {{.Domain}}Payload
@@ -306,6 +358,16 @@ func Create{{.Domain}}HandlerFunc(c *gin.Context) {
 	commonpres.JsonUUID(c, uid)
 }
 
+// Update{{.Domain}}HandlerFunc godoc
+// @Summary Update existing {{.Domain}}
+// @Tags {{.Domain}}
+// @Accept json
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} commonpres.ErrorResponse
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [put]
 func Update{{.Domain}}HandlerFunc(c *gin.Context) {
 {{- if .Attrs}}
 	var p {{.Domain}}Payload
@@ -328,6 +390,14 @@ func Update{{.Domain}}HandlerFunc(c *gin.Context) {
 	commonpres.JsonUUID(c, uid)
 }
 
+// Delete{{.Domain}}HandlerFunc godoc
+// @Summary Delete {{.Domain}}
+// @Tags {{.Domain}}
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} map[string]string
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [delete]
 func Delete{{.Domain}}HandlerFunc(c *gin.Context) {
 	cmd := del.Delete{{.Domain}}Command{Uuid: c.Param("uuid")}
 	uid, err := commonmediator.Send[del.Delete{{.Domain}}Command, string](c.Request.Context(), cmd)
@@ -338,6 +408,14 @@ func Delete{{.Domain}}HandlerFunc(c *gin.Context) {
 	commonpres.JsonUUID(c, uid)
 }
 
+// Get{{.Domain}}HandlerFunc godoc
+// @Summary Get {{.Domain}} by UUID
+// @Tags {{.Domain}}
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} dom.{{.Domain}}
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [get]
 func Get{{.Domain}}HandlerFunc(c *gin.Context) {
 	q := get.Get{{.Domain}}ByUuidQuery{Uuid: c.Param("uuid")}
 	item, err := commonmediator.Send[get.Get{{.Domain}}ByUuidQuery, *dom.{{.Domain}}](c.Request.Context(), q)
@@ -348,6 +426,16 @@ func Get{{.Domain}}HandlerFunc(c *gin.Context) {
 	commonpres.WriteJSON(c, http.StatusOK, item)
 }
 
+// GetAll{{.DomainPlural}}HandlerFunc godoc
+// @Summary List {{.DomainPlural}}
+// @Tags {{.Domain}}
+// @Produce json
+// @Param page query int false "Page number"
+// @Param limit query int false "Items per page"
+// @Param search query string false "Search keyword"
+// @Param filters query string false "Filters (field:op:value;...)"
+// @Success 200 {object} commondomain.Paged[dom.{{.Domain}}]
+// @Router /{{.RoutePlural}} [get]
 func GetAll{{.DomainPlural}}HandlerFunc(c *gin.Context) {
 	page, _ := strconv.Atoi(c.Query("page"))
 	if page < 1 {
@@ -519,6 +607,14 @@ func Module{{.Domain}}(router *echo.Echo) {
 	router.GET("/{{.RoutePlural}}", GetAll{{.DomainPlural}}HandlerFunc)
 }
 
+// Create{{.Domain}}HandlerFunc godoc
+// @Summary Create new {{.Domain}}
+// @Tags {{.Domain}}
+// @Accept json
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} commonpres.ErrorResponse
+// @Router /{{.Route}} [post]
 func Create{{.Domain}}HandlerFunc(c echo.Context) error {
 {{- if .Attrs}}
 	var p {{.Domain}}Payload
@@ -538,6 +634,16 @@ func Create{{.Domain}}HandlerFunc(c echo.Context) error {
 	return commonpres.JsonUUID(c, uid)
 }
 
+// Update{{.Domain}}HandlerFunc godoc
+// @Summary Update existing {{.Domain}}
+// @Tags {{.Domain}}
+// @Accept json
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} commonpres.ErrorResponse
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [put]
 func Update{{.Domain}}HandlerFunc(c echo.Context) error {
 {{- if .Attrs}}
 	var p {{.Domain}}Payload
@@ -558,6 +664,14 @@ func Update{{.Domain}}HandlerFunc(c echo.Context) error {
 	return commonpres.JsonUUID(c, uid)
 }
 
+// Delete{{.Domain}}HandlerFunc godoc
+// @Summary Delete {{.Domain}}
+// @Tags {{.Domain}}
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} map[string]string
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [delete]
 func Delete{{.Domain}}HandlerFunc(c echo.Context) error {
 	cmd := del.Delete{{.Domain}}Command{Uuid: c.Param("uuid")}
 	uid, err := commonmediator.Send[del.Delete{{.Domain}}Command, string](c.Request().Context(), cmd)
@@ -567,6 +681,14 @@ func Delete{{.Domain}}HandlerFunc(c echo.Context) error {
 	return commonpres.JsonUUID(c, uid)
 }
 
+// Get{{.Domain}}HandlerFunc godoc
+// @Summary Get {{.Domain}} by UUID
+// @Tags {{.Domain}}
+// @Produce json
+// @Param uuid path string true "{{.Domain}} UUID"
+// @Success 200 {object} dom.{{.Domain}}
+// @Failure 404 {object} commonpres.ErrorResponse
+// @Router /{{.Route}}/{uuid} [get]
 func Get{{.Domain}}HandlerFunc(c echo.Context) error {
 	q := get.Get{{.Domain}}ByUuidQuery{Uuid: c.Param("uuid")}
 	item, err := commonmediator.Send[get.Get{{.Domain}}ByUuidQuery, *dom.{{.Domain}}](c.Request().Context(), q)
@@ -576,6 +698,16 @@ func Get{{.Domain}}HandlerFunc(c echo.Context) error {
 	return commonpres.WriteJSON(c, http.StatusOK, item)
 }
 
+// GetAll{{.DomainPlural}}HandlerFunc godoc
+// @Summary List {{.DomainPlural}}
+// @Tags {{.Domain}}
+// @Produce json
+// @Param page query int false "Page number"
+// @Param limit query int false "Items per page"
+// @Param search query string false "Search keyword"
+// @Param filters query string false "Filters (field:op:value;...)"
+// @Success 200 {object} commondomain.Paged[dom.{{.Domain}}]
+// @Router /{{.RoutePlural}} [get]
 func GetAll{{.DomainPlural}}HandlerFunc(c echo.Context) error {
 	page, _ := strconv.Atoi(c.QueryParam("page"))
 	if page < 1 {

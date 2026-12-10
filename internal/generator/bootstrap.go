@@ -94,10 +94,14 @@ func generateBootstrap(w *Writer, cfg *config.ProjectConfig, projSpec arch.Spec)
 		src, err := Render("app/bootstrap.go", tmplMicrokernelBootstrap, struct {
 			httpSpec
 			KernelImport string
+			Swagger      bool
+			DocsImport   string
 			Wires        []modWire
 		}{
 			httpSpec:     hs,
 			KernelImport: kernelImport,
+			Swagger:      cfg.Swagger,
+			DocsImport:   cfg.Project + "/docs",
 			Wires:        wires,
 		})
 		if err != nil {
@@ -108,10 +112,14 @@ func generateBootstrap(w *Writer, cfg *config.ProjectConfig, projSpec arch.Spec)
 
 	src, err := Render("app/bootstrap.go", tmplBootstrap, struct {
 		httpSpec
-		Wires []modWire
+		Swagger    bool
+		DocsImport string
+		Wires      []modWire
 	}{
-		httpSpec: hs,
-		Wires:    wires,
+		httpSpec:   hs,
+		Swagger:    cfg.Swagger,
+		DocsImport: cfg.Project + "/docs",
+		Wires:      wires,
 	})
 	if err != nil {
 		return err
@@ -142,6 +150,9 @@ package app
 
 import (
 	"{{.RouterImport}}"
+{{- if .Swagger}}
+	"{{.DocsImport}}"
+{{- end}}
 {{- range .Wires}}
 {{- if .HasCRUD}}
 	{{.Alias}}Infra "{{.InfraImport}}"
@@ -156,6 +167,9 @@ import (
 )
 
 func RegisterHTTP(router {{.RouterType}}) error {
+{{- if .Swagger}}
+	docs.RegisterSwagger(router)
+{{- end}}
 {{- range .Wires}}
 {{- if and .CQRS .HasCRUD}}
 	if err := {{.Alias}}Infra.RegisterModule{{.Domain}}(); err != nil {
@@ -232,6 +246,9 @@ package app
 
 import (
 	"{{.RouterImport}}"
+{{- if .Swagger}}
+	"{{.DocsImport}}"
+{{- end}}
 
 	"{{.KernelImport}}"
 {{- range .Wires}}
@@ -240,6 +257,9 @@ import (
 )
 
 func RegisterHTTP(router {{.RouterType}}) error {
+{{- if .Swagger}}
+	docs.RegisterSwagger(router)
+{{- end}}
 	k := kernel.New()
 {{- range .Wires}}
 	k.Use({{.Alias}}Plugin.NewPlugin())

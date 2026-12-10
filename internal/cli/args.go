@@ -29,6 +29,7 @@ type Options struct {
 	Preview            bool
 	Apply              bool
 	UpdateCRUD         bool
+	Swagger            bool
 	Force              bool
 	Help               bool
 	Status             bool
@@ -63,6 +64,10 @@ func ParseArgs(args []string) (Options, error) {
 		}
 		if arg == "--update-crud" {
 			opts.UpdateCRUD = true
+			continue
+		}
+		if arg == "--swagger" {
+			opts.Swagger = true
 			continue
 		}
 

@@ -344,7 +344,7 @@ func TestCLI_EndToEnd_Serve(t *testing.T) {
 			if err := os.MkdirAll(projDir, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			for _, args := range [][]string{tc.initArgs, tc.modArgs} {
+			for _, args := range [][]string{tc.initArgs, tc.modArgs, {"swagger"}} {
 				c := exec.Command(binPath, args...)
 				c.Dir = projDir
 				if out, err := c.CombinedOutput(); err != nil {
@@ -402,6 +402,27 @@ func TestCLI_EndToEnd_Serve(t *testing.T) {
 			resp.Body.Close()
 			if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"uuid"`) {
 				t.Fatalf("POST %s status=%d body=%s", tc.postPath, resp.StatusCode, string(body))
+			}
+
+			// Verify live Swagger OpenAPI JSON and Swagger UI endpoints
+			docResp, err := client.Get(baseURL + "/swagger/doc.json")
+			if err != nil {
+				t.Fatalf("GET /swagger/doc.json failed: %v", err)
+			}
+			docBody, _ := io.ReadAll(docResp.Body)
+			docResp.Body.Close()
+			if docResp.StatusCode != http.StatusOK || !strings.Contains(string(docBody), `"openapi": "3.0.3"`) || !strings.Contains(string(docBody), tc.postPath) {
+				t.Fatalf("unexpected /swagger/doc.json status=%d body=%s", docResp.StatusCode, string(docBody))
+			}
+
+			uiResp, err := client.Get(baseURL + "/swagger")
+			if err != nil {
+				t.Fatalf("GET /swagger failed: %v", err)
+			}
+			uiBody, _ := io.ReadAll(uiResp.Body)
+			uiResp.Body.Close()
+			if uiResp.StatusCode != http.StatusOK || !strings.Contains(string(uiBody), "swagger-ui") {
+				t.Fatalf("unexpected /swagger UI status=%d body=%s", uiResp.StatusCode, string(uiBody))
 			}
 		})
 	}

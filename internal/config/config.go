@@ -62,6 +62,7 @@ type ProjectConfig struct {
 	Project string       `json:"project"`
 	Arch    []string     `json:"arch"`
 	HTTP    string       `json:"http,omitempty"`
+	Swagger bool         `json:"swagger,omitempty"`
 	Modules []ModuleSpec `json:"modules,omitempty"`
 }
 

@@ -7,7 +7,8 @@ Diadaptasi dari **Marcus Vitruvius Pollio** (arsitek Romawi kuno penulis *De Arc
 Vitru memungkinkan kamu:
 - Memilih **12 arsitektur** secara **tunggal (single)** maupun **kombinasi (multiple)** lewat tiga dimensi ortogonal (**Topology**, **Layer Style**, **Modifier**).
 - Memilih **HTTP layer** saat `vitru init` secara interaktif maupun via flag: **Go stdlib `net/http`** (default, zero dependency), **Fiber v2**, **Gin**, atau **Echo v4**.
-- Men-generate module dari kerangka kosong hingga **full CRUD + unit/HTTP test** dalam satu perintah (`vitru --module=account --init=crud`) atau bertahap per layer.
+- Men-generate module dari kerangka kosong hingga **full CRUD + unit/HTTP test** dalam satu perintah (`vitru --module=account --init=crud`), menyinkronkan ulang CRUD dari domain yang diubah (`vitru --update-crud` dengan proteksi checksum SHA-256), serta langsung menjalankan server dengan `vitru serve`.
+- Menghasilkan dokumentasi **OpenAPI 3.0 / Swagger** (`docs/swagger.json` + embedded Swagger UI di `/swagger` & `/swagger/doc.json`) tanpa dependensi eksternal lewat `vitru swagger`.
 - Menjaga **konsistensi satu arsitektur per project** lewat `.vitru.json` dan **memigrasi arsitektur keseluruhan** secara aman dengan preview ASCII tree sebelum/sesudah dalam file Markdown (`migration-preview.md`).
 
 ---
@@ -27,8 +28,9 @@ Vitru memungkinkan kamu:
   - [6. `--update-crud` / `vitru update-crud` — Sinkronisasi CRUD dari Domain](#6---update-crud--vitru-update-crud--sinkronisasi-crud-dari-domain)
   - [7. `--create-event` & `--create-usecase` — Custom Event & Use Case](#7---create-event----create-usecase--custom-event--use-case)
   - [8. `vitru migrate` — Migrasi Arsitektur & Preview Tree `.md`](#8-vitru-migrate--migrasi-arsitektur--preview-tree-md)
-  - [9. `vitru serve` — Jalankan HTTP Server (Ala `php artisan serve`)](#9-vitru-serve--jalankan-http-server-ala-php-artisan-serve)
-  - [10. `vitru status` — Inspeksi State Project](#10-vitru-status--inspeksi-state-project)
+  - [9. `vitru swagger` — Generate OpenAPI 3.0 & Swagger UI](#9-vitru-swagger--generate-openapi-30--swagger-ui)
+  - [10. `vitru serve` — Jalankan HTTP Server (Ala `php artisan serve`)](#10-vitru-serve--jalankan-http-server-ala-php-artisan-serve)
+  - [11. `vitru status` — Inspeksi State Project](#11-vitru-status--inspeksi-state-project)
 - [Daftar Lengkap Flag & Alias](#daftar-lengkap-flag--alias)
 - [Cara Menjalankan Project Hasil Generate](#cara-menjalankan-project-hasil-generate)
   - [Menjalankan HTTP Server](#menjalankan-http-server)
@@ -127,11 +129,14 @@ vitru --module=account --init=crud
 # Atau versi lengkap dengan atribut kustom:
 vitru --module=account --init=crud attribute=nama:string,email:string
 
+# (Opsional) Generate dokumentasi OpenAPI 3.0 & Swagger UI (/swagger):
+vitru swagger
+
 # Jalankan server (otomatis `go mod tidy` jika pilih fiber/gin/echo):
 vitru serve --port=8080
 ```
 
-Atau jalankan test bawaan terlebih dahulu: `go test -v ./...`.
+Setelah berjalan, buka `http://localhost:8080/swagger` untuk Swagger UI (atau `http://localhost:8080/swagger/doc.json` untuk spec OpenAPI 3.0). Jalankan test bawaan dengan `go test -v ./...`.
 
 ### Cara 2: Mode Flag Langsung (Cocok untuk Script / CI)
 
@@ -387,7 +392,34 @@ Cara kerja `vitru migrate`:
    - Daftar detail tiap file per kategori
 3. Saat `--apply`: menghapus file managed lama, menulis struktur arsitektur baru, memperbarui `.vitru.json`, serta **mempertahankan** pilihan HTTP framework (`--http`), `go.mod`, `.git/`, `README.md`, `.env`, dan file kustom di luar folder arsitektur.
 
-### 9. `vitru serve` — Jalankan HTTP Server (Ala `php artisan serve`)
+### 9. `vitru swagger` — Generate OpenAPI 3.0 & Swagger UI
+
+Vitru memiliki generator **OpenAPI 3.0.3 / Swagger** bawaan (zero external dependency, tanpa perlu install `swag` CLI terlebih dahulu) sekaligus menyertakan komentar godoc standar `swaggo` (`@Summary`, `@Tags`, `@Param`, `@Success`, `@Failure`, `@Router`) di setiap handler `Http.go`:
+
+```bash
+# Generate docs/swagger.json + docs/docs.go & pasang route /swagger
+vitru swagger
+
+# Alias:
+vitru docs
+vitru --swagger
+
+# Atau langsung aktifkan sejak init:
+vitru init --arch=mvc --http=fiber --swagger
+
+# Khusus microservices (bisa 1 service tertentu atau semua service):
+vitru swagger --module=order
+```
+
+Yang otomatis dilakukan `vitru swagger`:
+- Membuat `docs/swagger.json` (atau `services/<mod>/docs/swagger.json` untuk `microservices`) berisi seluruh endpoint CRUD/health, query parameter (`page`, `limit`, `search`, `filters`), dan schema lengkap setiap domain & atribut bertipe.
+- Membuat `docs/docs.go` yang meng-embed `swagger.json` lewat `//go:embed` dan menyediakan `docs.RegisterSwagger(router)` untuk `stdlib`, `fiber`, `gin`, maupun `echo`.
+- Otomatis mendaftarkan 2 endpoint di server:
+  - `GET /swagger` — Swagger UI interaktif di browser (`http://localhost:8080/swagger`)
+  - `GET /swagger/doc.json` — file spesifikasi OpenAPI 3.0.3 mentah (`application/json`)
+- Menyetel `"swagger": true` di `.vitru.json`, sehingga setiap kali kamu menambah module baru, menjalankan `vitru --update-crud`, atau `vitru migrate`, spesifikasi `swagger.json` ikut ter-update otomatis.
+
+### 10. `vitru serve` — Jalankan HTTP Server (Ala `php artisan serve`)
 
 Kamu tidak perlu menghafal cara menjalankan server (`go mod tidy`, `ADDR=...`, `go run .` vs `go run ./services/<mod>/cmd/http`) baik saat memakai `stdlib`, `fiber`, `gin`, maupun `echo`:
 
@@ -409,7 +441,7 @@ Yang dilakukan `vitru serve` secara otomatis:
 - Jika memakai `fiber` / `gin` / `echo` dan `go.sum` belum ada, otomatis menjalankan `go mod tidy` sekali terlebih dahulu.
 - Meng-compile ke binary temporer lalu menjalankannya dengan `ADDR` sesuai `--addr`/`--port`, sehingga `Ctrl+C` mematikan server dengan bersih tanpa proses yatim (*orphan*).
 
-### 10. `vitru status` — Inspeksi State Project
+### 11. `vitru status` — Inspeksi State Project
 
 ```bash
 vitru status
@@ -444,6 +476,7 @@ Modules   :
 | `--attribute=<list>` | `--attributes`, `--attr`, bare `attribute=...` | Daftar atribut domain (`nama:string,ukuran:int`) |
 | `--init=crud` | - | Mengaktifkan scaffold CRUD lengkap pada `--module` atau `--create-repo` |
 | `--update-crud` | subcommand `update-crud` | Sinkronisasi ulang CRUD setelah domain diubah (ditolak jika file CRUD sudah diubah manual) |
+| `--swagger` | subcommand `swagger`, `docs` | Generate OpenAPI 3.0 `docs/swagger.json` + Swagger UI (`GET /swagger`, `/swagger/doc.json`) |
 | `--type=command\|query` | - | Tipe custom usecase pada mode CQRS (default: `command`) |
 | `--preview` | - | Mode preview migrasi (tulis file `.md` tanpa ubah file project) |
 | `--apply` | - | Eksekusi migrasi arsitektur setelah meninjau preview |
@@ -555,6 +588,7 @@ File `.vitru.json` di root project menjadi *single source of truth* untuk semua 
     "ddd"
   ],
   "http": "fiber",
+  "swagger": true,
   "modules": [
     {
       "name": "jenisfile",
