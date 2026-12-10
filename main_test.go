@@ -1,11 +1,17 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func buildTestBinary(t *testing.T) string {
@@ -203,5 +209,200 @@ func TestCLI_EndToEnd_ArchMismatchAndMigratePreviewApply(t *testing.T) {
 		if o, err := c.CombinedOutput(); err != nil {
 			t.Fatalf("migrated project `go %v` failed: %v\n%s", goArgs, err, string(o))
 		}
+	}
+}
+
+func TestCLI_EndToEnd_InteractiveInitWizard(t *testing.T) {
+	binPath := buildTestBinary(t)
+	projDir := filepath.Join(t.TempDir(), "interactiveapp")
+	if err := os.MkdirAll(projDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate running `vitru init` and answering: project, arch=mvc, framework=2 (fiber)
+	cmd := exec.Command(binPath, "init")
+	cmd.Dir = projDir
+	cmd.Stdin = strings.NewReader("example.com/interactiveapp\nmvc\n2\n")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("interactive `vitru init` failed: %v\n%s", err, string(out))
+	}
+	outStr := string(out)
+	for _, want := range []string{"Pilih arsitektur", "Perlu pakai HTTP framework?", "go mod tidy"} {
+		if !strings.Contains(outStr, want) {
+			t.Fatalf("interactive init output missing %q:\n%s", want, outStr)
+		}
+	}
+
+	// Verify status reports mvc + fiber
+	st := exec.Command(binPath, "status")
+	st.Dir = projDir
+	stOut, err := st.CombinedOutput()
+	if err != nil {
+		t.Fatalf("status failed: %v\n%s", err, string(stOut))
+	}
+	if !strings.Contains(string(stOut), "HTTP      : fiber") || !strings.Contains(string(stOut), "Arch      : mvc") {
+		t.Fatalf("unexpected status output:\n%s", string(stOut))
+	}
+
+	// Generate CRUD module and verify Fiber compiles and passes tests
+	gen := exec.Command(binPath, "--module=account", "--init=crud", "attribute=nama:string")
+	gen.Dir = projDir
+	if gOut, err := gen.CombinedOutput(); err != nil {
+		t.Fatalf("generate CRUD failed: %v\n%s", err, string(gOut))
+	}
+	for _, goArgs := range [][]string{{"mod", "tidy"}, {"build", "./..."}, {"vet", "./..."}, {"test", "-v", "./..."}} {
+		c := exec.Command("go", goArgs...)
+		c.Dir = projDir
+		if o, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("fiber project `go %v` failed: %v\n%s", goArgs, err, string(o))
+		}
+	}
+
+	// Edit domain struct manually (add Email string), run `vitru --module=account --update-crud`
+	domPath := filepath.Join(projDir, "internal/account/models/Account.go")
+	domRaw, err := os.ReadFile(domPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(domRaw), "Nama string `json:\"nama\"`", "Nama string `json:\"nama\"`\n\tEmail string `json:\"email\"`", 1)
+	if err := os.WriteFile(domPath, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	upd := exec.Command(binPath, "--module=account", "--update-crud")
+	upd.Dir = projDir
+	if uOut, err := upd.CombinedOutput(); err != nil {
+		t.Fatalf("`vitru --module=account --update-crud` failed: %v\n%s", err, string(uOut))
+	}
+	for _, goArgs := range [][]string{{"build", "./..."}, {"test", "-v", "./..."}} {
+		c := exec.Command("go", goArgs...)
+		c.Dir = projDir
+		if o, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("updated fiber project `go %v` failed: %v\n%s", goArgs, err, string(o))
+		}
+	}
+
+	// Modify CRUD HTTP file -> `vitru update-crud --module=account` MUST be rejected
+	httpPath := filepath.Join(projDir, "internal/account/controllers/http/Http.go")
+	httpRaw, _ := os.ReadFile(httpPath)
+	if err := os.WriteFile(httpPath, append(httpRaw, []byte("\n// manual edit\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	blocked := exec.Command(binPath, "update-crud", "--module=account")
+	blocked.Dir = projDir
+	if bOut, err := blocked.CombinedOutput(); err == nil || !strings.Contains(string(bOut), "Http.go") {
+		t.Fatalf("expected update-crud to be rejected naming Http.go; err=%v out=%s", err, string(bOut))
+	}
+}
+
+func freeLocalPort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	return port
+}
+
+func TestCLI_EndToEnd_Serve(t *testing.T) {
+	binPath := buildTestBinary(t)
+
+	cases := []struct {
+		name      string
+		initArgs  []string
+		modArgs   []string
+		serveArgs []string
+		listPath  string
+		postPath  string
+		postBody  string
+	}{
+		{
+			name:      "stdlib_mvc",
+			initArgs:  []string{"init", "--arch=mvc", "--project=example.com/servestdlib"},
+			modArgs:   []string{"--module=account", "--init=crud", "attribute=nama:string"},
+			serveArgs: nil,
+			listPath:  "/accounts",
+			postPath:  "/account",
+			postBody:  `{"nama":"Budi"}`,
+		},
+		{
+			name:      "fiber_microservices_auto_tidy",
+			initArgs:  []string{"init", "--arch=microservices", "--http=fiber", "--project=example.com/servefiber"},
+			modArgs:   []string{"--module=order", "--init=crud", "attribute=ref:string"},
+			serveArgs: []string{"--module=order"},
+			listPath:  "/orders",
+			postPath:  "/order",
+			postBody:  `{"ref":"ORD-1"}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			projDir := filepath.Join(t.TempDir(), tc.name)
+			if err := os.MkdirAll(projDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for _, args := range [][]string{tc.initArgs, tc.modArgs} {
+				c := exec.Command(binPath, args...)
+				c.Dir = projDir
+				if out, err := c.CombinedOutput(); err != nil {
+					t.Fatalf("vitru %v failed: %v\n%s", args, err, string(out))
+				}
+			}
+
+			port := freeLocalPort(t)
+			args := append([]string{"serve", "--addr=127.0.0.1", fmt.Sprintf("--port=%d", port)}, tc.serveArgs...)
+			srv := exec.Command(binPath, args...)
+			srv.Dir = projDir
+			var logs bytes.Buffer
+			srv.Stdout = &logs
+			srv.Stderr = &logs
+			if err := srv.Start(); err != nil {
+				t.Fatalf("start vitru serve failed: %v", err)
+			}
+			defer func() {
+				_ = srv.Process.Signal(os.Interrupt)
+				done := make(chan error, 1)
+				go func() { done <- srv.Wait() }()
+				select {
+				case <-done:
+				case <-time.After(3 * time.Second):
+					_ = srv.Process.Kill()
+					<-done
+				}
+			}()
+
+			baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
+			client := &http.Client{Timeout: 2 * time.Second}
+			var ready bool
+			deadline := time.Now().Add(30 * time.Second)
+			for time.Now().Before(deadline) {
+				resp, err := client.Get(baseURL + tc.listPath)
+				if err == nil {
+					body, _ := io.ReadAll(resp.Body)
+					resp.Body.Close()
+					if resp.StatusCode == http.StatusOK && strings.Contains(string(body), `"total":0`) {
+						ready = true
+						break
+					}
+				}
+				time.Sleep(150 * time.Millisecond)
+			}
+			if !ready {
+				t.Fatalf("vitru serve did not become ready on %s; logs:\n%s", baseURL, logs.String())
+			}
+
+			resp, err := client.Post(baseURL+tc.postPath, "application/json", strings.NewReader(tc.postBody))
+			if err != nil {
+				t.Fatalf("POST %s failed: %v", tc.postPath, err)
+			}
+			body, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"uuid"`) {
+				t.Fatalf("POST %s status=%d body=%s", tc.postPath, resp.StatusCode, string(body))
+			}
+		})
 	}
 }

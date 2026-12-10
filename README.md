@@ -2,17 +2,59 @@
 
 **Composable architecture for Go, built on proportion.**
 
-Diadaptasi dari **Marcus Vitruvius Pollio** (*De Architectura*: *Firmitas, Utilitas, Venustas*), Vitru adalah CLI scaffolding Go bergaya Laravel Artisan tanpa external dependencies yang memungkinkan kamu memilih arsitektur **tunggal (single)** maupun **kombinasi (multiple)** serta memigrasinya secara aman dengan preview tree `.md`.
+Diadaptasi dari **Marcus Vitruvius Pollio** (arsitek Romawi kuno penulis *De Architectura* dan perumus tiga pilar arsitektur: *Firmitas* / kokoh, *Utilitas* / berguna, *Venustas* / rapi), **Vitru** adalah CLI scaffolding Go bergaya Laravel Artisan dengan **zero external dependencies** di sisi CLI.
 
-## Instalasi Global
+Vitru memungkinkan kamu:
+- Memilih **12 arsitektur** secara **tunggal (single)** maupun **kombinasi (multiple)** lewat tiga dimensi ortogonal (**Topology**, **Layer Style**, **Modifier**).
+- Memilih **HTTP layer** saat `vitru init` secara interaktif maupun via flag: **Go stdlib `net/http`** (default, zero dependency), **Fiber v2**, **Gin**, atau **Echo v4**.
+- Men-generate module dari kerangka kosong hingga **full CRUD + unit/HTTP test** dalam satu perintah (`vitru --module=account --init=crud`) atau bertahap per layer.
+- Menjaga **konsistensi satu arsitektur per project** lewat `.vitru.json` dan **memigrasi arsitektur keseluruhan** secara aman dengan preview ASCII tree sebelum/sesudah dalam file Markdown (`migration-preview.md`).
 
-Pastikan `$(go env GOPATH)/bin` ada di `PATH`:
+---
+
+## Daftar Isi
+
+- [Prasyarat & Instalasi Global](#prasyarat--instalasi-global)
+- [Quick Start](#quick-start)
+- [Pilihan HTTP Framework (`--http`)](#pilihan-http-framework---http)
+- [Matriks 12 Arsitektur & Aturan Kombinasi (`--arch`)](#matriks-12-arsitektur--aturan-kombinasi---arch)
+- [Referensi Lengkap Perintah CLI](#referensi-lengkap-perintah-cli)
+  - [1. `vitru init` — Inisialisasi Project](#1-vitru-init--inisialisasi-project)
+  - [2. `vitru --module=<nama>` — Skeleton atau One-Shot CRUD](#2-vitru---modulenama--skeleton-atau-one-shot-crud)
+  - [3. `--create-domain` — Entity, Errors, Events & Tipe Atribut](#3---create-domain--entity-errors-events--tipe-atribut)
+  - [4. `--create-repo` — Repository & CRUD / CQRS Handlers](#4---create-repo--repository--crud--cqrs-handlers)
+  - [5. `--create-presentation` — HTTP & CMD Entrypoints](#5---create-presentation--http--cmd-entrypoints)
+  - [6. `--update-crud` / `vitru update-crud` — Sinkronisasi CRUD dari Domain](#6---update-crud--vitru-update-crud--sinkronisasi-crud-dari-domain)
+  - [7. `--create-event` & `--create-usecase` — Custom Event & Use Case](#7---create-event----create-usecase--custom-event--use-case)
+  - [8. `vitru migrate` — Migrasi Arsitektur & Preview Tree `.md`](#8-vitru-migrate--migrasi-arsitektur--preview-tree-md)
+  - [9. `vitru serve` — Jalankan HTTP Server (Ala `php artisan serve`)](#9-vitru-serve--jalankan-http-server-ala-php-artisan-serve)
+  - [10. `vitru status` — Inspeksi State Project](#10-vitru-status--inspeksi-state-project)
+- [Daftar Lengkap Flag & Alias](#daftar-lengkap-flag--alias)
+- [Cara Menjalankan Project Hasil Generate](#cara-menjalankan-project-hasil-generate)
+  - [Menjalankan HTTP Server](#menjalankan-http-server)
+  - [Daftar Endpoint REST API & Query Filter](#daftar-endpoint-rest-api--query-filter)
+  - [Menjalankan Presentation CLI (`cmd`)](#menjalankan-presentation-cli-cmd)
+  - [Menjalankan Test](#menjalankan-test)
+- [Struktur File `.vitru.json`](#struktur-file-vitrujson)
+- [Contoh Struktur Output per Arsitektur](#contoh-struktur-output-per-arsitektur)
+- [Catatan Produksi & Kustomisasi](#catatan-produksi--kustomisasi)
+- [Credits & Inspirasi](#credits--inspirasi)
+
+---
+
+## Prasyarat & Instalasi Global
+
+**Prasyarat:** Go **1.25+** dan pastikan `$(go env GOPATH)/bin` sudah masuk di `PATH`.
 
 ```bash
+# Install langsung dari GitHub
 go install github.com/adamf0/vitru@latest
+
+# Jika baru saja ada update commit terbaru dan ingin melewati cache Go proxy:
+GOPROXY=direct go install github.com/adamf0/vitru@latest
 ```
 
-Atau dari source lokal:
+Atau install dari source lokal:
 
 ```bash
 git clone https://github.com/adamf0/vitru.git
@@ -26,26 +68,108 @@ Verifikasi instalasi:
 vitru --help
 ```
 
-## Arsitektur yang Didukung (`--arch=...`)
+> Jika command `vitru` tidak ditemukan, tambahkan baris ini ke `~/.zshrc` atau `~/.bashrc`:
+> ```bash
+> export PATH="$PATH:$(go env GOPATH)/bin"
+> ```
 
-`--arch` mendukung **1 arsitektur saja (single)** maupun **kombinasi dengan koma (multiple)**:
+---
 
-| Dimensi | Pilihan | Alias | Deskripsi |
+## Quick Start
+
+### Cara 1: Mode Interaktif (Direkomendasikan)
+
+```bash
+mkdir myshop && cd myshop
+vitru init
+```
+
+Vitru akan menanyakan 3 hal secara interaktif:
+
+```text
+Nama project / Go module [default: myshop]: example.com/myshop
+
+Pilih arsitektur (boleh 1 saja atau gabung dengan koma):
+  Topology : modular, microservices, microkernel (opsional, default: flat)
+  Style    : ddd, hexagonal, onion (union), clean, vertical, n-tier, mvc
+  Modifier : cqrs, ddd, event-driven
+  Contoh   : mvc | hexagonal | modular,cqrs,ddd | microservices,event-driven
+Arsitektur [default: modular,cqrs,ddd]: mvc
+
+Perlu pakai HTTP framework?
+  1. Tidak (Go stdlib net/http - default, zero dependency)
+  2. Fiber (github.com/gofiber/fiber/v2)
+  3. Gin   (github.com/gin-gonic/gin)
+  4. Echo  (github.com/labstack/echo/v4)
+Pilih [1-4 atau stdlib/fiber/gin/echo] (default: 1): 2
+```
+
+Lalu buat full CRUD module dalam 1 perintah dan jalankan:
+
+```bash
+# Versi singkat (hanya field bawaan ID & UUID):
+vitru --module=account --init=crud
+
+# Atau versi lengkap dengan atribut kustom:
+vitru --module=account --init=crud attribute=nama:string,email:string
+
+# Jalankan server (otomatis `go mod tidy` jika pilih fiber/gin/echo):
+vitru serve --port=8080
+```
+
+Atau jalankan test bawaan terlebih dahulu: `go test -v ./...`.
+
+### Cara 2: Mode Flag Langsung (Cocok untuk Script / CI)
+
+```bash
+mkdir UnpakSiamida && cd UnpakSiamida
+vitru init --arch=modular,cqrs,ddd --http=stdlib --project=UnpakSiamida
+vitru --module=jenisfile --create-domain JenisFile attribute=nama:string,ukuran:int
+vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile --init=crud
+vitru --module=jenisfile --create-presentation=http,cmd
+go test -v ./...
+go run .
+```
+
+---
+
+## Pilihan HTTP Framework (`--http`)
+
+Pilihan framework disimpan di `.vitru.json` (`"http"`) dan otomatis menentukan kode yang dihasilkan di `go.mod`, `main.go`, `app/bootstrap.go`, `common/presentation/HttpHelper.go`, `kernel/Kernel.go` & `plugins/<mod>/Plugin.go` (`microkernel`), `services/<mod>/cmd/http/main.go` (`microservices`), serta `Http.go` + `Http_test.go`.
+
+| Pilihan (`--http=`) | Alias / Input Wizard | Package di `go.mod` | Router Type | Kebutuhan `go mod tidy` |
+| --- | --- | --- | --- | --- |
+| `stdlib` *(default)* | `1`, `net/http`, `none`, `no`, `n`, `tidak` | *(tidak ada — stdlib)* | `*http.ServeMux` (Go 1.22+ method routing) | Tidak perlu |
+| `fiber` | `2`, `gofiber` | `github.com/gofiber/fiber/v2 v2.52.16` | `*fiber.App` | Perlu 1x |
+| `gin` | `3` | `github.com/gin-gonic/gin v1.12.0` | `*gin.Engine` | Perlu 1x |
+| `echo` | `4` | `github.com/labstack/echo/v4 v4.16.6` | `*echo.Echo` | Perlu 1x |
+
+> **Perilaku interaktif `vitru init --arch=...`:**
+> - Jika dijalankan di **terminal interaktif (TTY)** tanpa `--http`, Vitru hanya menanyakan pilihan HTTP framework.
+> - Jika dijalankan **non-interaktif** (pipe/script/CI) tanpa `--http`, Vitru otomatis menggunakan `stdlib` agar script tidak pernah hang.
+
+---
+
+## Matriks 12 Arsitektur & Aturan Kombinasi (`--arch`)
+
+`--arch` mendukung **1 arsitektur saja (single)** maupun **kombinasi dengan koma (multiple)** lintas 3 dimensi:
+
+| Dimensi | Pilihan | Alias | Struktur / Perilaku |
 | --- | --- | --- | --- |
 | **Topology** *(maks 1, opsional)* | `modular` | - | Modular Monolith (`modules/<mod>/...` + `common/`) |
-| | `microservices` | `microservice` | Service terpisah (`services/<mod>/...` + `pkg/common/`) |
-| | `microkernel` | `plugin`, `micro-kernel`, `micro_kernel` | Core `kernel/` + `plugins/<mod>/Plugin.go` + `common/` |
-| | *(default: flat)* | - | Single app (`internal/...`, atau `features/...` untuk `vertical`) |
-| **Layer Style** *(maks 1, opsional)* | `ddd` | - | `domain/`, `event/`, `application/`, `infrastructure/`, `presentation/` |
-| | `hexagonal` | `haxagonal` | `core/domain/`, `core/ports/`, `core/services/`, `adapters/primary/`, `adapters/secondary/` |
+| | `microservices` | `microservice` | Service terpisah (`services/<mod>/cmd/{http,cli}` + `services/<mod>/internal/...` + `pkg/common/`) |
+| | `microkernel` | `plugin`, `micro-kernel`, `micro_kernel` | Core `kernel/Kernel.go` + `plugins/<mod>/Plugin.go` + `common/` |
+| | *(default: flat)* | - | Single app (`internal/...`, atau `features/...` untuk `vertical`) + `common/` |
+| **Layer Style** *(maks 1, opsional)* | `ddd` *(default)* | - | `domain/`, `event/`, `application/`, `infrastructure/`, `presentation/` |
+| | `hexagonal` | `haxagonal` | `core/domain/`, `core/ports/`, `core/services/` (atau `core/application/` jika + `cqrs`), `adapters/primary/`, `adapters/secondary/repository/` |
 | | `onion` | `union` | `core/domain/`, `application/`, `infrastructure/persistence/`, `presentation/` |
-| | `clean` | `clean-architecture`, `clean_architecture` | `entity/`, `usecase/`, `repository/`, `delivery/` |
+| | `clean` | `clean-architecture`, `clean_architecture`, `cleanarchitecture` | `entity/`, `usecase/`, `repository/`, `delivery/` |
 | | `vertical` | `vertical-slice`, `vertical_slice`, `vsa` | Vertical Slice (`features/...`: `model/`, `slices/`, `store/`, `http/`, `cmd/`) |
 | | `n-tier` | `ntier`, `n_tier`, `layered` | Layered 3-Tier (`models/`, `bll/`, `dal/`, `presentation/`) |
 | | `mvc` | - | Model-Service-Repo-Controller (`models/`, `services/`, `repositories/`, `controllers/`) |
-| **Modifier** *(boleh 0 atau lebih)* | `cqrs` | - | Split Command/Query + Handler + Validation + `common/mediator` |
-| | `ddd` | - | `common.Entity`, Domain Events (`Raise`), `ResultValue`, Domain Errors |
-| | `event-driven` | `eventdriven`, `event_driven`, `eda` | `common/eventbus` Pub/Sub + Created/Updated/Deleted Events + Subscriber + auto-publish CRUD |
+| **Modifier** *(boleh 0 atau lebih)* | `cqrs` | - | Split Command/Query per aksi + Handler + Validation + `common/mediator` + `<Domain>Mediator.go` |
+| | `ddd` | - | Embed `common.Entity`, Domain Events (`Raise()`), `ResultValue`, Domain Errors |
+| | `event-driven` | `eventdriven`, `event_driven`, `eda` | `common/eventbus` Pub/Sub + `Created/Updated/DeletedEvent` + `Subscriber.go` + auto-publish CRUD + assertion event di test |
 
 ### Contoh Single Architecture (Tidak Multiple)
 
@@ -53,15 +177,15 @@ vitru --help
 vitru init --arch=microservices
 vitru init --arch=cqrs
 vitru init --arch=ddd
-vitru init --arch=union          # atau --arch=onion
-vitru init --arch=hexagonal      # atau --arch=haxagonal
-vitru init --arch=clean
+vitru init --arch=union          # alias untuk onion
+vitru init --arch=hexagonal      # atau haxagonal
+vitru init --arch=clean          # atau clean-architecture
 vitru init --arch=modular
-vitru init --arch=vertical
-vitru init --arch=n-tier
+vitru init --arch=vertical       # atau vertical-slice / vsa
+vitru init --arch=n-tier         # atau ntier / layered
 vitru init --arch=mvc
-vitru init --arch=event-driven
-vitru init --arch=microkernel
+vitru init --arch=event-driven   # atau eda
+vitru init --arch=microkernel    # atau plugin
 ```
 
 ### Contoh Multiple Architecture (Kombinasi)
@@ -76,104 +200,379 @@ vitru init --arch=vertical,cqrs
 vitru init --arch=microkernel,hexagonal,event-driven
 ```
 
-*(Shorthand `vitru --arch=...` tanpa kata `init` juga tetap didukung.)*
+### Aturan Validasi Arsitektur
 
-> **Catatan aturan kombinasi:**
-> - Hanya boleh memilih 1 Topology (`modular` / `microservices` / `microkernel`).
-> - Hanya boleh memilih 1 Layer Style (`hexagonal` / `onion` / `clean` / `vertical` / `n-tier` / `mvc`, atau default `ddd`).
-> - Modifier (`cqrs`, `ddd`, `event-driven`) bebas digabung dengan Topology & Layer Style mana pun, maupun dipakai sendirian.
-> - Topology multi-unit (`modular`, `microservices`, `microkernel`) mewajibkan flag `--module=<nama>`. Topology flat membuat `--module` opsional (jika dipakai, memisahkan fitur per subfolder).
+1. **Maksimal 1 Topology** — menggabungkan `modular,microservices` atau `modular,microkernel` ditolak.
+2. **Maksimal 1 Layer Style** — menggabungkan `hexagonal,clean` atau `mvc,n-tier` ditolak.
+3. **Modifier bebas digabung** — `cqrs`, `ddd`, dan `event-driven` dapat digabung dengan Topology & Layer Style mana pun, maupun dipakai sendirian.
+4. **Kewajiban `--module`** — Topology multi-unit (`modular`, `microservices`, `microkernel`) mewajibkan `--module=<nama>`. Pada Topology flat (`mvc`, `clean`, `hexagonal`, `onion`, `vertical`, `n-tier`), `--module` bersifat opsional (tanpa `--module` masuk ke `internal/` atau `features/`; dengan `--module=account` dipisah ke `internal/account/` atau `features/account/`).
+5. **Satu arsitektur konsisten per project** — jika project di-init dengan `mvc` lalu kamu menjalankan `vitru --module=jenisfile --arch=modular`, Vitru akan menolak dan menyarankan perintah `vitru migrate --arch=modular --preview` / `--apply`.
 
-## Alur Pemakaian
+---
 
-### 1. Inisialisasi Project & Simpan Arsitektur (`.vitru.json`)
+## Referensi Lengkap Perintah CLI
+
+### 1. `vitru init` — Inisialisasi Project
 
 ```bash
-mkdir myapp && cd myapp
-vitru init --arch=modular,cqrs,ddd --project=UnpakSiamida
+# Interaktif (tanya project, arsitektur, dan HTTP framework)
+vitru init
+
+# Non-interaktif
+vitru init --arch=modular,cqrs,ddd --http=fiber --project=UnpakSiamida [--dir=./UnpakSiamida]
+
+# Shorthand tanpa kata `init` (non-interaktif)
+vitru --arch=modular,cqrs,ddd --project=UnpakSiamida
 ```
 
-Perintah `init` menyimpan arsitektur pilihan ke `.vitru.json` dan membuat file dasar (`go.mod`, `common/`, `app/bootstrap.go`, `main.go`).
+Menghasilkan:
+- `.vitru.json` (metadata project, arsitektur, framework HTTP, dan daftar module)
+- `go.mod` (termasuk `require` framework jika memilih `fiber` / `gin` / `echo`)
+- `common/` (atau `pkg/common/` untuk `microservices`):
+  - `domain/`: `Entity.go`, `Error.go`, `IDomainEvent.go`, `Paged.go`, `Result.go`, `SearchFilter.go`, `UUID.go` (RFC 4122 v4 via `crypto/rand`)
+  - `presentation/HttpHelper.go`
+  - `mediator/Mediator.go` *(jika `cqrs` aktif)*
+  - `eventbus/EventBus.go` *(jika `event-driven` aktif)*
+- `kernel/Kernel.go` *(jika `microkernel`)*
+- `app/bootstrap.go` & `main.go` *(kecuali `microservices`, yang memakai entrypoint per service)*
 
-### 2. Membuat Module (`--module=...`)
-
-Setelah `init`, kamu bisa membuat **kerangka folder kosong** atau langsung **full CRUD module** dalam 1 perintah:
+### 2. `vitru --module=<nama>` — Skeleton atau One-Shot CRUD
 
 ```bash
-# Kerangka folder kosong sesuai arsitektur di .vitru.json
+# 1. Buat kerangka folder kosong sesuai arsitektur di .vitru.json (berisi .gitkeep)
 vitru --module=jenisfile
 
-# Langsung generate full CRUD (domain + repo + service/CQRS + http & cmd + test) dalam 1 perintah
+# 2. One-shot full CRUD dalam 1 perintah (domain + repo + service/CQRS + http & cmd + test + bootstrap)
 vitru --module=account --init=crud
-vitru --module=account --init=crud attribute=nama:string,email:string
+vitru --module=account --init=crud attribute=nama:string,email:string,aktif:bool
+
+# 3. One-shot full CRUD dengan nama domain berbeda dari nama module
+vitru --module=billing --domain=Invoice --init=crud attribute=code:string,total:int
 ```
 
-> **Konsistensi arsitektur:** Satu project hanya menggunakan satu arsitektur di `.vitru.json`. Jika kamu mencoba menjalankan `--module=jenisfile --arch=modular` pada project yang di-init dengan `mvc`, `vitru` akan menolak dan menyarankan perintah migrasi arsitektur keseluruhan (`vitru migrate`).
+> Saat file `.go` dibuat di dalam folder yang sebelumnya hanya berisi `.gitkeep`, Vitru otomatis menghapus `.gitkeep` tersebut agar folder tetap bersih.
 
-### 3. Membuat Domain
-
-Mendukung tipe atribut: `string` (default), `int`, `int64`, `uint`, `float64`, `bool`, `time` (`time.Time`).
+### 3. `--create-domain` — Entity, Errors, Events & Tipe Atribut
 
 ```bash
+# Format bare `attribute=...` maupun `--attribute=...` keduanya didukung
 vitru --module=jenisfile --create-domain JenisFile attribute=nama:string,ukuran:int
+vitru --module=jenisfile --create-domain=JenisFile --attribute=nama,deskripsi,created_at:time
 ```
 
-### 4. Membuat Repository (+ CRUD / CQRS / Event Publishing)
+Menghasilkan:
+- `<domain>/<Domain>.go` — struct entity, `TableName()`, `New<Domain>(...)`, `Update<Domain>(...)`
+- `<domain>/<Domain>Errors.go` — `EmptyData()`, `InvalidUuid()`, `InvalidData()`, `NotFound(id)`
+- `<event>/<Domain>CreatedEvent.go`, `<Domain>UpdatedEvent.go` *(jika `ddd` atau `event-driven`)*
+- `<event>/<Domain>DeletedEvent.go`, `<Domain>Subscriber.go` *(tambahan jika `event-driven`)*
+- `<domaintest>/<Domain>_test.go` — unit test pembuatan, update, error handling, dan domain event
+
+**Field bawaan setiap Domain (otomatis ada):**
+- `ID uint` (`json:"id"`)
+- `UUID string` (`json:"uuid"`)
+- `common.Entity` *(embedded jika modifier `ddd` aktif)*
+
+> Nama atribut `id`, `uuid`, dan `entity` bersifat **reserved** dan akan ditolak agar tidak bentrok dengan field bawaan. Jika `attribute=` tidak diisi, entity hanya memiliki field bawaan tersebut (tetap compile & berjalan penuh di semua layer).
+
+**Tipe atribut yang didukung (`nama` tanpa `:tipe` default ke `string`):**
+
+| Input Tipe | Tipe Go yang Dihasilkan | Contoh |
+| --- | --- | --- |
+| *(kosong)* / `string` / `str` | `string` | `nama` atau `nama:string` |
+| `int` | `int` | `ukuran:int` |
+| `int64` | `int64` | `total:int64` |
+| `uint` | `uint` | `urutan:uint` |
+| `float` / `float64` | `float64` | `harga:float64` |
+| `bool` / `boolean` | `bool` | `aktif:bool` |
+| `time` / `datetime` / `time.Time` | `time.Time` | `tanggal:time` |
+
+### 4. `--create-repo` — Repository & CRUD / CQRS Handlers
 
 ```bash
+# Full CRUD repository + application layer (CQRS Command/Query/Mediator atau Service) + test
 vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile --init=crud
+
+# Tanpa --init=crud: hanya skeleton interface I<Repo>Repository + struct <Repo>Repository
+vitru --module=jenisfile --create-repo=JenisFile --domain=JenisFile
 ```
 
-Tanpa `--init=crud`, hanya membuat skeleton interface + struct repository.
+- `--create-repo` membaca atribut domain dari `.vitru.json` (domain harus dibuat dulu dengan `--create-domain`, atau gunakan one-shot `vitru --module=... --init=crud`).
+- Suffix `Repository`/`Repo` dinormalisasi otomatis (`--create-repo=JenisFileRepository` tetap menghasilkan `IJenisFileRepository` & `JenisFileRepository`, bukan dobel).
+- Jika `cqrs` aktif + `--init=crud`: men-generate 5 folder aksi (`Create<Domain>/`, `Update<Domain>/`, `Delete<Domain>/`, `Get<Domain>/`, `GetAll<DomainPlural>/`), `<Domain>Mediator.go`, dan `<Domain>Application_test.go`.
+- Jika `cqrs` tidak aktif + `--init=crud`: men-generate `<Domain>Service.go` dan `<Domain>Service_test.go`.
+- Jika `event-driven` aktif + `--init=crud`: `Create`, `Update`, dan `Delete` otomatis mem-publish event ke `common/eventbus` dan diverifikasi di test.
 
-### 5. Membuat Presentation (`http`, `cmd`, atau `http,cmd`)
+### 5. `--create-presentation` — HTTP & CMD Entrypoints
 
 ```bash
+vitru --module=jenisfile --create-presentation=http
+vitru --module=jenisfile --create-presentation=cmd       # alias: cli
 vitru --module=jenisfile --create-presentation=http,cmd
 ```
 
-Otomatis:
-- `http`: membuat `Http.go` + `Http_test.go` dan mendaftarkannya ke `app/bootstrap.go` (atau `services/<mod>/cmd/http/main.go` untuk microservices, atau `plugins/<mod>/Plugin.go` untuk microkernel).
-- `cmd`: membuat `Cmd.go` + entrypoint `cmd/<module>/main.go` (atau `services/<mod>/cmd/cli/main.go`).
+Menghasilkan:
+- `http`:
+  - `Http.go` & `Http_test.go` sesuai HTTP framework di `.vitru.json` (`stdlib` / `fiber` / `gin` / `echo`)
+  - Auto-wiring di `app/bootstrap.go` (untuk flat/modular), `plugins/<mod>/Plugin.go` + `app/bootstrap.go` (untuk `microkernel`), atau `services/<mod>/cmd/http/main.go` (untuk `microservices`)
+  - Jika dibuat tanpa repo CRUD, tetap valid dengan endpoint `GET /<route>/health`
+- `cmd`:
+  - `Cmd.go` (mendukung aksi `create`, `list`, `get`, `update`, `delete`)
+  - Entrypoint `cmd/<module>/main.go` (atau `services/<mod>/cmd/cli/main.go` untuk `microservices`)
 
-### 6. Membuat Custom Event / Usecase & Cek Status
+### 6. `--update-crud` / `vitru update-crud` — Sinkronisasi CRUD dari Domain
+
+Jika project sudah di-init dan CRUD sudah di-generate, lalu kamu **mengubah struktur field pada domain** (baik mengedit langsung file `<Domain>.go` seperti `Account.go`/`JenisFile.go`, maupun menjalankan ulang `--create-domain ... --force`), jalankan:
 
 ```bash
+# Membaca field struct terbaru dari file domain via Go AST lalu menyinkronkan seluruh CRUD
+vitru --module=account --update-crud
+# atau bentuk subcommand:
+vitru update-crud --module=account
+
+# Atau sekalian ubah atribut domain + update CRUD dalam 1 perintah:
+vitru --module=account --update-crud attribute=nama:string,email:string,age:int
+```
+
+**Aturan proteksi otomatis (SHA-256 Checksum Guard):**
+- Setiap kali CRUD di-generate, Vitru mencatat checksum SHA-256 seluruh file CRUD (`Repository`, `Service`/`CQRS Handlers`, `Mediator`, `Http.go`, `Http_test.go`, `Cmd.go`, dan test aplikasi) ke field `crud_checksums` di `.vitru.json`.
+- **Jika ada satu saja file CRUD yang sudah kamu ubah-ubah secara manual**, `vitru --update-crud` **otomatis ditolak** dan menampilkan daftar file yang telah dimodifikasi agar logika kustommu tidak pernah tertimpa.
+- Jika kamu hanya mengubah field struct di `<Domain>.go` (tanpa mengubah constructor), Vitru ikut menyinkronkan `New<Domain>` & `Update<Domain>`; jika kamu sudah menulis aturan bisnis kustom di `New<Domain>`/`Update<Domain>` dengan signature yang cocok dengan struct, file `<Domain>.go` tetap dipertahankan.
+
+### 7. `--create-event` & `--create-usecase` — Custom Event & Use Case
+
+```bash
+# Tambah custom domain event (otomatis berakhiran Event dan implement IDomainEvent + EventBus Event)
 vitru --module=jenisfile --create-event=JenisFileArchived
+
+# Tambah custom use case:
+# - Pada mode CQRS: membuat folder <Name>/ berisi Command+Handler+Validation (atau Query+Handler)
+# - Pada mode non-CQRS: membuat <Name>UseCase.go
 vitru --module=jenisfile --create-usecase=ApproveJenisFile --type=command
+vitru --module=jenisfile --create-usecase=CountJenisFile --type=query
+```
+
+### 8. `vitru migrate` — Migrasi Arsitektur & Preview Tree `.md`
+
+Jika kamu ingin mengganti arsitektur keseluruhan project (misalnya dari `mvc` ke `modular,cqrs,ddd`, atau `modular` ke `hexagonal` / `microservices` / `microkernel`):
+
+```bash
+# Langkah 1: Preview aman (TIDAK mengubah file project, menghasilkan migration-preview.md)
+vitru migrate --arch=modular,cqrs,ddd --preview
+# Custom lokasi file markdown preview:
+vitru migrate --arch=modular,cqrs,ddd --preview --out=docs/migrasi.md
+
+# Langkah 2: Setelah meninjau tree Sebelum & Sesudah di file .md, eksekusi migrasi:
+vitru migrate --arch=modular,cqrs,ddd --apply
+```
+
+Cara kerja `vitru migrate`:
+1. Mensimulasikan project target di direktori staging temporer terlebih dahulu menggunakan metadata `.vitru.json` (sehingga tree preview 100% akurat dan proses `--apply` aman dari kegagalan parsial).
+2. Menulis file Markdown (`migration-preview.md`) berisi:
+   - Ringkasan jumlah file **Added**, **Removed**, **Regenerated**, dan **Preserved**
+   - **ASCII tree lengkap Sebelum** dan **Sesudah**
+   - Daftar detail tiap file per kategori
+3. Saat `--apply`: menghapus file managed lama, menulis struktur arsitektur baru, memperbarui `.vitru.json`, serta **mempertahankan** pilihan HTTP framework (`--http`), `go.mod`, `.git/`, `README.md`, `.env`, dan file kustom di luar folder arsitektur.
+
+### 9. `vitru serve` — Jalankan HTTP Server (Ala `php artisan serve`)
+
+Kamu tidak perlu menghafal cara menjalankan server (`go mod tidy`, `ADDR=...`, `go run .` vs `go run ./services/<mod>/cmd/http`) baik saat memakai `stdlib`, `fiber`, `gin`, maupun `echo`:
+
+```bash
+# Default (:8080)
+vitru serve
+
+# Custom port & bind address
+vitru serve --port=3000
+vitru serve --addr=127.0.0.1 --port=3000
+vitru serve --addr=127.0.0.1:3000
+
+# Untuk arsitektur microservices (otomatis pilih jika hanya ada 1 service):
+vitru serve --module=order --port=8081
+```
+
+Yang dilakukan `vitru serve` secara otomatis:
+- Membaca `.vitru.json` untuk mendeteksi arsitektur, entrypoint (`main.go` atau `services/<mod>/cmd/http`), dan framework HTTP.
+- Jika memakai `fiber` / `gin` / `echo` dan `go.sum` belum ada, otomatis menjalankan `go mod tidy` sekali terlebih dahulu.
+- Meng-compile ke binary temporer lalu menjalankannya dengan `ADDR` sesuai `--addr`/`--port`, sehingga `Ctrl+C` mematikan server dengan bersih tanpa proses yatim (*orphan*).
+
+### 10. `vitru status` — Inspeksi State Project
+
+```bash
 vitru status
 ```
 
-### 7. Migrasi Arsitektur Project Keseluruhan (`migrate`)
+Contoh output:
 
-Jika ingin mengubah arsitektur seluruh project (misalnya dari `mvc` ke `modular` atau `modular,cqrs,ddd`):
-
-```bash
-# 1. Buat preview dulu (AMAN: tidak mengubah file project, menghasilkan file .md berisi tree sebelum & sesudah)
-vitru migrate --arch=modular --preview
-# atau custom nama file preview:
-vitru migrate --arch=modular --preview --out=docs/migrasi.md
-
-# 2. Setelah meninjau tree sebelum & sesudah di migration-preview.md, jalankan migrasi:
-vitru migrate --arch=modular --apply
-```
-
-File `migration-preview.md` menampilkan:
-- Ringkasan jumlah file **Added**, **Removed**, **Regenerated**, dan **Preserved**
-- Output **tree project Sebelum** dan **Sesudah** secara lengkap
-- Daftar detail tiap file yang berubah (file kustom seperti `go.mod`, `README.md`, `.env`, `.git/` tetap dipertahankan)
-
-### 8. Menjalankan Project Hasil Generate
-
-```bash
-go test -v ./...
-go run .                                          # Jalankan HTTP server (:8080)
-go run ./cmd/jenisfile create --nama="PDF" --ukuran=10
+```text
+Project   : UnpakSiamida
+Arch      : modular,cqrs,ddd (topology=modular, style=ddd, cqrs=true, ddd=true, event-driven=false)
+HTTP      : fiber
+Modules   :
+  - jenisfile | domains=[JenisFile] repos=[JenisFile(crud)] presentations=[http,cmd]
 ```
 
 ---
 
-## Contoh Output Struktur per Arsitektur
+## Daftar Lengkap Flag & Alias
+
+| Flag | Alias | Fungsi |
+| --- | --- | --- |
+| `--arch=<list>` | - | Arsitektur tunggal atau kombinasi koma (mis. `mvc`, `modular,cqrs,ddd`) |
+| `--http=<fw>` | `--framework` | Framework HTTP: `stdlib` (default), `fiber`, `gin`, `echo` |
+| `--project=<mod>` | - | Nama Go module di `go.mod` (default: baca `go.mod` atau nama folder) |
+| `--module=<name>` | `--mod` | Nama module / service / plugin / fitur |
+| `--create-domain=<Name>` | - | Generate domain entity, errors, events, dan domain test |
+| `--create-repo=<Name>` | - | Generate repository interface & implementasi (+ CRUD/CQRS jika `--init=crud`) |
+| `--create-presentation=<list>` | `--presentation` | Generate `http`, `cmd` (alias `cli`), atau `http,cmd` |
+| `--create-event=<Name>` | - | Generate custom domain event |
+| `--create-usecase=<Name>` | `--create-application` | Generate custom CQRS command/query atau UseCase |
+| `--domain=<Name>` | - | Nama domain target untuk repo, presentation, event, atau one-shot module |
+| `--attribute=<list>` | `--attributes`, `--attr`, bare `attribute=...` | Daftar atribut domain (`nama:string,ukuran:int`) |
+| `--init=crud` | - | Mengaktifkan scaffold CRUD lengkap pada `--module` atau `--create-repo` |
+| `--update-crud` | subcommand `update-crud` | Sinkronisasi ulang CRUD setelah domain diubah (ditolak jika file CRUD sudah diubah manual) |
+| `--type=command\|query` | - | Tipe custom usecase pada mode CQRS (default: `command`) |
+| `--preview` | - | Mode preview migrasi (tulis file `.md` tanpa ubah file project) |
+| `--apply` | - | Eksekusi migrasi arsitektur setelah meninjau preview |
+| `--out=<file.md>` | `--output` | Lokasi file Markdown preview migrasi (default: `migration-preview.md`) |
+| `--port=<num>` | `-p` | Port HTTP server untuk `vitru serve` (default: `8080`) |
+| `--addr=<host>` | `--host` | Alamat bind/host untuk `vitru serve` (mis. `127.0.0.1` atau `127.0.0.1:3000`) |
+| `--dir=<path>` | - | Direktori target project (default: `.`) |
+| `--force` | `-f` | Izinkan menimpa file yang sudah ada (default: tolak demi keamanan data) |
+| `--help` | `-h`, `help` | Tampilkan bantuan penggunaan |
+| `--status` | `status` | Tampilkan konfigurasi & daftar module project |
+
+---
+
+## Cara Menjalankan Project Hasil Generate
+
+### Menjalankan HTTP Server
+
+Cara paling praktis (berlaku untuk `stdlib`, `fiber`, `gin`, `echo`, maupun `microservices`):
+
+```bash
+vitru serve
+vitru serve --addr=127.0.0.1 --port=3000
+vitru serve --module=product --port=8081   # khusus microservices
+```
+
+Atau secara manual dengan Go CLI:
+
+```bash
+# Jika memilih fiber / gin / echo, unduh dependensi dulu sekali:
+go mod tidy
+
+# 1. Flat / Modular / Microkernel (default :8080):
+go run .
+ADDR=:3000 go run .
+
+# 2. Microservices (jalankan per service):
+go run ./services/product/cmd/http
+ADDR=:8081 go run ./services/product/cmd/http
+```
+
+### Daftar Endpoint REST API & Query Filter
+
+Untuk domain `Account` (route singular: `account`, plural: `accounts`):
+
+| Method | Path | Fungsi |
+| --- | --- | --- |
+| `POST` | `/account` | Membuat data baru (JSON atau form-urlencoded) → `{"uuid": "..."}` |
+| `GET` | `/account/{uuid}` | Ambil 1 data berdasarkan UUID (`404` jika tidak ditemukan) |
+| `GET` | `/accounts` | List data dengan pagination, search & filter (`?page=1&limit=10&search=budi&filters=nama:like:budi;aktif:eq:true`) |
+| `PUT` | `/account/{uuid}` | Update data berdasarkan UUID → `{"uuid": "..."}` |
+| `DELETE` | `/account/{uuid}` | Hapus data berdasarkan UUID → `{"uuid": "..."}` |
+
+Format parameter `filters`: `field:operator:value` dipisahkan `;` (operator didukung: `eq`, `neq`, `like`).
+
+Mapping error domain ke HTTP status (`common/presentation/HttpHelper.go`):
+- `Validation` / `Problem` / `ErrorFailure` → `400 Bad Request`
+- `NotFound` → `404 Not Found`
+- `Conflict` → `409 Conflict`
+- Error tak terduga lain → `500 Internal Server Error`
+
+Contoh cepat dengan `curl`:
+
+```bash
+curl -X POST http://localhost:8080/account \
+  -H "Content-Type: application/json" \
+  -d '{"nama":"Budi","email":"budi@mail.com"}'
+
+curl "http://localhost:8080/accounts?page=1&limit=10&search=budi"
+curl http://localhost:8080/account/<uuid>
+```
+
+### Menjalankan Presentation CLI (`cmd`)
+
+```bash
+# Flat / Modular / Microkernel:
+go run ./cmd/account create --nama="Budi" --email="budi@mail.com"
+go run ./cmd/account list --page=1 --limit=10 --search="budi"
+go run ./cmd/account get --uuid="<uuid>"
+go run ./cmd/account update --uuid="<uuid>" --nama="Budi Baru" --email="budi@mail.com"
+go run ./cmd/account delete --uuid="<uuid>"
+
+# Microservices:
+go run ./services/account/cmd/cli list
+```
+
+### Menjalankan Test
+
+```bash
+go test -v ./...
+```
+
+Setiap module CRUD otomatis memiliki 3 lapis test yang langsung jalan:
+1. **Domain test** (`domaintest` / `modelstest` / `entitytest`) — menguji `New`, `Update`, validasi nil, dan raised domain events.
+2. **Application/Service test** (`applicationtest` / `servicetest` / `usecasetest` / `blltest` / `slicetest`) — menguji alur penuh Create → Get → Update → GetAll → Delete (+ verifikasi 3 event terkirim jika `event-driven`).
+3. **HTTP test** (`Http_test.go`) — menguji langsung seluruh route `POST`, `GET`, `PUT`, `GET list`, `DELETE`, dan `404` menggunakan test runner framework terkait (`httptest` / `fiber.App.Test`).
+
+---
+
+## Struktur File `.vitru.json`
+
+File `.vitru.json` di root project menjadi *single source of truth* untuk semua perintah `vitru` berikutnya (termasuk `vitru migrate`):
+
+```json
+{
+  "project": "UnpakSiamida",
+  "arch": [
+    "modular",
+    "cqrs",
+    "ddd"
+  ],
+  "http": "fiber",
+  "modules": [
+    {
+      "name": "jenisfile",
+      "domains": [
+        {
+          "name": "JenisFile",
+          "attributes": [
+            { "name": "Nama", "type": "string" },
+            { "name": "Ukuran", "type": "int" }
+          ]
+        }
+      ],
+      "repos": [
+        {
+          "name": "JenisFile",
+          "domain": "JenisFile",
+          "init": "crud"
+        }
+      ],
+      "presentations": ["http", "cmd"],
+      "crud_checksums": {
+        "modules/jenisfile/infrastructure/JenisFileRepository.go": "<sha256>",
+        "modules/jenisfile/presentation/Http.go": "<sha256>"
+      }
+    }
+  ]
+}
+```
+
+---
+
+## Contoh Struktur Output per Arsitektur
 
 Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`), `--init=crud`, dan `--create-presentation=http,cmd` (kecuali `modular,cqrs,ddd` memakai contoh `jenisfile`/`JenisFile`).
 
@@ -360,8 +759,6 @@ Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`)
     └── cmd/        (Cmd)
 ```
 
-> Tambahkan `--module=<fitur>` untuk memisah fitur ke `features/<fitur>/...`, atau gabung `--arch=vertical,cqrs` untuk folder per-slice (`CreateProduct/`, `UpdateProduct/`, dst.).
-
 ### `n-tier` *(alias: `ntier`, `layered`)*
 
 ```text
@@ -455,3 +852,27 @@ Contoh di bawah menggunakan domain `Product` (`attribute=nama:string,harga:int`)
         ├── infrastructure/  (ProductRepository)
         └── presentation/    (Http, Http_test, Cmd)
 ```
+
+---
+
+## Catatan Produksi & Kustomisasi
+
+- **Database / Persistence:** Implementasi repository bawaan menggunakan *thread-safe in-memory store* agar project langsung bisa compile dan lulus test tanpa setup database. Karena seluruh layer bergantung pada kontrak `I<Domain>Repository`, kamu cukup mengganti implementasi di `<Domain>Repository.go` dengan GORM, `sqlx`, `pgx`, atau `database/sql` tanpa mengubah domain maupun usecase/controller.
+- **Message Broker (`event-driven`):** `common/eventbus` berjalan *in-process* secara default. Untuk kebutuhan distributed messaging, ganti fungsi `Publish`/`Subscribe` di `common/eventbus/EventBus.go` dengan adapter Kafka, NATS, atau RabbitMQ.
+- **Keamanan File & Migrasi:** Secara default Vitru menolak menimpa file yang sudah ada (kecuali memakai `--force` atau file auto-generated `app/bootstrap.go` / `Plugin.go`). Sebelum menjalankan `vitru migrate --arch=... --apply` pada project yang sudah dimodifikasi manual, selalu commit perubahan ke Git dan tinjau `migration-preview.md` terlebih dahulu.
+
+---
+
+## Credits & Inspirasi
+
+Vitru dibangun dengan mengambil inspirasi dari beberapa project dan referensi berikut:
+
+- **[adamf0/UnpakSiamidaV2 (`modules/jenisfile`)](https://github.com/adamf0/UnpakSiamidaV2/tree/main/modules/jenisfile)** — Referensi utama untuk struktur arsitektur `modular,cqrs,ddd`: pemisahan `domain/`, `event/`, `application/<Action>/` (`Command`/`Query` + `Handler` + `Validation`), `infrastructure/` (`Repository` + `Mediator`), `presentation/`, `domaintest/`, `applicationtest/`, serta *shared kernel* `common/domain` (`Entity`, `Result`/`ResultValue`, `Error`, `Paged`, `SearchFilter`, `IDomainEvent`).
+- **[Laravel / Artisan](https://github.com/laravel/laravel)** *(Taylor Otwell)* — Inspirasi utama untuk *developer experience* CLI: scaffolding satu perintah (`--init=crud`), `vitru serve --port=... --addr=...` ala `php artisan serve`, serta filosofi penamaan produk (*Cair Paravel → Laravel*, *Vitruvius → Vitru*).
+- **[mehdihadeli/go-mediatr](https://github.com/mehdihadeli/go-mediatr)** — Inspirasi pola generic `RegisterRequestHandler[TReq, TRes]` dan `Send[TReq, TRes]` pada `common/mediator` zero-dependency bawaan Vitru.
+- **Ekosistem HTTP Framework Go yang Didukung:**
+  - [Go Standard Library `net/http`](https://pkg.go.dev/net/http) (default, zero dependency)
+  - [gofiber/fiber](https://github.com/gofiber/fiber)
+  - [gin-gonic/gin](https://github.com/gin-gonic/gin)
+  - [labstack/echo](https://github.com/labstack/echo)
+- **Marcus Vitruvius Pollio (*De Architectura*)** — Inspirasi nama **Vitru** dan tiga pilar perancangan (*Firmitas*, *Utilitas*, *Venustas*) yang dicerminkan melalui tiga dimensi komposisi arsitektur (**Topology**, **Layer Style**, **Modifier**).

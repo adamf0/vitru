@@ -2,6 +2,8 @@ package generator
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"go/format"
@@ -108,6 +110,23 @@ func (w *Writer) WriteGenerated(rel, content string) error {
 	err := w.WriteFile(rel, content, false)
 	w.Force = prev
 	return err
+}
+
+func fileSHA256(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func (w *Writer) Checksum(rel string) (string, error) {
+	full, err := w.resolveSafe(rel)
+	if err != nil {
+		return "", err
+	}
+	return fileSHA256(full)
 }
 
 func Render(name, tmplStr string, data any) (string, error) {

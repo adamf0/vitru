@@ -202,6 +202,7 @@ func stageTargetProject(srcDir, stageDir string, cfg *config.ProjectConfig, oldS
 	if _, err := InitProject(InitOptions{
 		Dir:     stageDir,
 		Arch:    strings.Join(newSpec.Raw, ","),
+		HTTP:    cfg.HTTPFramework(),
 		Project: cfg.Project,
 	}); err != nil {
 		return err

@@ -7,9 +7,32 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 const FileName = ".vitru.json"
+
+const (
+	HTTPStdlib = "stdlib"
+	HTTPFiber  = "fiber"
+	HTTPGin    = "gin"
+	HTTPEcho   = "echo"
+)
+
+func NormalizeHTTPFramework(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "1", "stdlib", "net/http", "none", "no", "n", "tidak":
+		return HTTPStdlib, nil
+	case "2", "fiber", "gofiber":
+		return HTTPFiber, nil
+	case "3", "gin":
+		return HTTPGin, nil
+	case "4", "echo":
+		return HTTPEcho, nil
+	default:
+		return "", fmt.Errorf("unsupported HTTP framework %q (supported: stdlib, fiber, gin, echo)", raw)
+	}
+}
 
 type Attribute struct {
 	Name string `json:"name"`
@@ -28,16 +51,25 @@ type RepoSpec struct {
 }
 
 type ModuleSpec struct {
-	Name          string       `json:"name"`
-	Domains       []DomainSpec `json:"domains,omitempty"`
-	Repos         []RepoSpec   `json:"repos,omitempty"`
-	Presentations []string     `json:"presentations,omitempty"`
+	Name          string            `json:"name"`
+	Domains       []DomainSpec      `json:"domains,omitempty"`
+	Repos         []RepoSpec        `json:"repos,omitempty"`
+	Presentations []string          `json:"presentations,omitempty"`
+	CRUDChecksums map[string]string `json:"crud_checksums,omitempty"`
 }
 
 type ProjectConfig struct {
 	Project string       `json:"project"`
 	Arch    []string     `json:"arch"`
+	HTTP    string       `json:"http,omitempty"`
 	Modules []ModuleSpec `json:"modules,omitempty"`
+}
+
+func (c *ProjectConfig) HTTPFramework() string {
+	if c.HTTP == "" {
+		return HTTPStdlib
+	}
+	return c.HTTP
 }
 
 func Load(dir string) (*ProjectConfig, error) {
@@ -121,4 +153,11 @@ func (m *ModuleSpec) AddPresentation(kind string) {
 	if !slices.Contains(m.Presentations, kind) {
 		m.Presentations = append(m.Presentations, kind)
 	}
+}
+
+func (m *ModuleSpec) SetCRUDChecksum(rel, sum string) {
+	if m.CRUDChecksums == nil {
+		m.CRUDChecksums = map[string]string{}
+	}
+	m.CRUDChecksums[rel] = sum
 }

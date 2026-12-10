@@ -70,8 +70,10 @@ func CreatePresentation(opts PresentationOptions) (*Report, error) {
 		return nil, err
 	}
 	l := spec.Layout(cfg.Project, modName)
+	hs := resolveHTTPSpec(cfg.HTTPFramework())
 
 	data := struct {
+		httpSpec
 		Module         string
 		Domain         string
 		DomainPlural   string
@@ -97,6 +99,7 @@ func CreatePresentation(opts PresentationOptions) (*Report, error) {
 		NeedsTime      bool
 		NeedsStrconv   bool
 	}{
+		httpSpec:       hs,
 		Module:         modName,
 		Domain:         domainName,
 		DomainPlural:   Plural(domainName),
@@ -123,25 +126,30 @@ func CreatePresentation(opts PresentationOptions) (*Report, error) {
 		NeedsStrconv:   AttrsNeedStrconv(attrs),
 	}
 
+	var crudPresFiles []string
 	for _, k := range kinds {
 		switch k {
 		case "http":
-			httpSrc, err := Render("presentation/http", tmplPresentationHTTP, data)
+			httpTmpl, testTmpl := httpTemplatesFor(hs.Framework)
+			httpSrc, err := Render("presentation/http", httpTmpl, data)
 			if err != nil {
 				return nil, err
 			}
-			if err := w.WriteFile(filepath.Join(l.HttpRel, "Http.go"), httpSrc, false); err != nil {
+			httpRel := filepath.Join(l.HttpRel, "Http.go")
+			if err := w.WriteFile(httpRel, httpSrc, false); err != nil {
 				return nil, err
 			}
-
 			if hasCRUD {
-				testSrc, err := Render("presentation/httptest", tmplPresentationHTTPTest, data)
+				crudPresFiles = append(crudPresFiles, filepath.ToSlash(httpRel))
+				testSrc, err := Render("presentation/httptest", testTmpl, data)
 				if err != nil {
 					return nil, err
 				}
-				if err := w.WriteFile(filepath.Join(l.HttpRel, "Http_test.go"), testSrc, false); err != nil {
+				testRel := filepath.Join(l.HttpRel, "Http_test.go")
+				if err := w.WriteFile(testRel, testSrc, false); err != nil {
 					return nil, err
 				}
+				crudPresFiles = append(crudPresFiles, filepath.ToSlash(testRel))
 			}
 
 			if spec.Topology == arch.TopologyMicroservices {
@@ -160,8 +168,12 @@ func CreatePresentation(opts PresentationOptions) (*Report, error) {
 			if err != nil {
 				return nil, err
 			}
-			if err := w.WriteFile(filepath.Join(l.CmdRel, "Cmd.go"), cmdSrc, false); err != nil {
+			cmdRel := filepath.Join(l.CmdRel, "Cmd.go")
+			if err := w.WriteFile(cmdRel, cmdSrc, false); err != nil {
 				return nil, err
+			}
+			if hasCRUD {
+				crudPresFiles = append(crudPresFiles, filepath.ToSlash(cmdRel))
 			}
 
 			entryMain, err := Render("cmd/main", tmplCMDEntryMain, data)
@@ -178,6 +190,12 @@ func CreatePresentation(opts PresentationOptions) (*Report, error) {
 				return nil, err
 			}
 			mod.AddPresentation("cmd")
+		}
+	}
+
+	for _, rel := range crudPresFiles {
+		if sum, err := w.Checksum(rel); err == nil {
+			mod.SetCRUDChecksum(rel, sum)
 		}
 	}
 
@@ -484,103 +502,6 @@ func Module{{.Domain}}(mux *http.ServeMux) {
 {{- end}}
 `
 
-const tmplPresentationHTTPTest = `package {{.HttpPkg}}
-
-import (
-	"bytes"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
-	"testing"
-{{- if .NeedsTime}}
-	"time"
-{{- end}}
-
-{{- if .CQRS}}
-	commonmediator "{{.CommonImport}}/mediator"
-{{- end}}
-	infra "{{.InfraImport}}"
-)
-
-func Test{{.Domain}}HTTPRoutes(t *testing.T) {
-	mux := http.NewServeMux()
-{{- if .CQRS}}
-	commonmediator.Reset()
-	if err := infra.RegisterModule{{.Domain}}(); err != nil {
-		t.Fatal(err)
-	}
-	Module{{.Domain}}(mux)
-{{- else}}
-	repo := infra.New{{.RepoBase}}Repository()
-	Module{{.Domain}}(mux, repo)
-{{- end}}
-
-	// POST create
-	createPayload := {{.Domain}}Payload{
-{{- range .Attrs}}
-		{{.Pascal}}: {{.SampleExpr}},
-{{- end}}
-	}
-	body, _ := json.Marshal(createPayload)
-	req := httptest.NewRequest(http.MethodPost, "/{{.Route}}", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("POST /{{.Route}} status=%d body=%s", rec.Code, rec.Body.String())
-	}
-
-	var idResp map[string]string
-	if err := json.Unmarshal(rec.Body.Bytes(), &idResp); err != nil || idResp["uuid"] == "" {
-		t.Fatalf("expected uuid in response, got %s", rec.Body.String())
-	}
-	uid := idResp["uuid"]
-
-	// GET by uuid
-	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/{{.Route}}/"+uid, nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /{{.Route}}/{uuid} status=%d body=%s", rec.Code, rec.Body.String())
-	}
-
-	// PUT update
-	updatePayload := {{.Domain}}Payload{
-{{- range .Attrs}}
-		{{.Pascal}}: {{.UpdateExpr}},
-{{- end}}
-	}
-	body, _ = json.Marshal(updatePayload)
-	req = httptest.NewRequest(http.MethodPut, "/{{.Route}}/"+uid, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("PUT /{{.Route}}/{uuid} status=%d body=%s", rec.Code, rec.Body.String())
-	}
-
-	// GET all
-	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/{{.RoutePlural}}?page=1&limit=10", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /{{.RoutePlural}} status=%d body=%s", rec.Code, rec.Body.String())
-	}
-
-	// DELETE
-	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/{{.Route}}/"+uid, nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("DELETE /{{.Route}}/{uuid} status=%d body=%s", rec.Code, rec.Body.String())
-	}
-
-	// GET deleted -> 404
-	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/{{.Route}}/"+uid, nil))
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("expected 404 after delete, got %d", rec.Code)
-	}
-}
-`
-
 const tmplPresentationCMD = `package {{.CmdPkg}}
 
 {{- if .HasCRUD}}
@@ -849,8 +770,9 @@ const tmplMicroserviceHTTPMain = `package main
 
 import (
 	"log"
-	"net/http"
 	"os"
+
+	"{{.RouterImport}}"
 
 {{- if .HasCRUD}}
 	infra "{{.InfraImport}}"
@@ -862,20 +784,20 @@ import (
 )
 
 func main() {
-	mux := http.NewServeMux()
+	router := {{.RouterInit}}
 {{- if and .HasCRUD .CQRS}}
 	if err := infra.RegisterModule{{.Domain}}(); err != nil {
 		log.Fatal(err)
 	}
-	httppres.Module{{.Domain}}(mux)
+	httppres.Module{{.Domain}}(router)
 {{- else if .HasCRUD}}
 {{- if .EventDriven}}
 	ev.Register{{.Domain}}Subscribers()
 {{- end}}
 	repo := infra.New{{.RepoBase}}Repository()
-	httppres.Module{{.Domain}}(mux, repo)
+	httppres.Module{{.Domain}}(router, repo)
 {{- else}}
-	httppres.Module{{.Domain}}(mux)
+	httppres.Module{{.Domain}}(router)
 {{- end}}
 
 	addr := os.Getenv("ADDR")
@@ -883,8 +805,22 @@ func main() {
 		addr = ":8080"
 	}
 	log.Printf("{{.Module}} service listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
+{{- if eq .Framework "fiber"}}
+	if err := router.Listen(addr); err != nil {
 		log.Fatal(err)
 	}
+{{- else if eq .Framework "gin"}}
+	if err := router.Run(addr); err != nil {
+		log.Fatal(err)
+	}
+{{- else if eq .Framework "echo"}}
+	if err := router.Start(addr); err != nil {
+		log.Fatal(err)
+	}
+{{- else}}
+	if err := http.ListenAndServe(addr, router); err != nil {
+		log.Fatal(err)
+	}
+{{- end}}
 }
 `

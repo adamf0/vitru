@@ -13,6 +13,7 @@ import (
 type InitOptions struct {
 	Dir     string
 	Arch    string
+	HTTP    string
 	Project string
 	Force   bool
 }
@@ -22,6 +23,11 @@ func InitProject(opts InitOptions) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	httpFW, err := config.NormalizeHTTPFramework(opts.HTTP)
+	if err != nil {
+		return nil, err
+	}
+	hs := resolveHTTPSpec(httpFW)
 
 	targetDir := opts.Dir
 	if targetDir == "" {
@@ -60,17 +66,21 @@ func InitProject(opts InitOptions) (*Report, error) {
 	}
 
 	goModContent := fmt.Sprintf("module %s\n\ngo 1.25\n", project)
+	if hs.GoModRequire != "" {
+		goModContent += fmt.Sprintf("\nrequire %s\n", hs.GoModRequire)
+	}
 	if err := w.WriteFile("go.mod", goModContent, true); err != nil {
 		return nil, err
 	}
 
-	if err := generateCommon(w, spec, project); err != nil {
+	if err := generateCommon(w, spec, project, httpFW); err != nil {
 		return nil, err
 	}
 
 	cfg := &config.ProjectConfig{
 		Project: project,
 		Arch:    spec.Raw,
+		HTTP:    httpFW,
 	}
 
 	// Preserve existing modules if re-initializing with --force
@@ -88,7 +98,11 @@ func InitProject(opts InitOptions) (*Report, error) {
 		}
 		mainSrc, err := Render("main.go", tmplRootMain, struct {
 			Project string
-		}{Project: project})
+			httpSpec
+		}{
+			Project:  project,
+			httpSpec: hs,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -122,15 +136,16 @@ const tmplRootMain = `package main
 
 import (
 	"log"
-	"net/http"
 	"os"
+
+	"{{.RouterImport}}"
 
 	"{{.Project}}/app"
 )
 
 func main() {
-	mux := http.NewServeMux()
-	if err := app.RegisterHTTP(mux); err != nil {
+	router := {{.RouterInit}}
+	if err := app.RegisterHTTP(router); err != nil {
 		log.Fatalf("bootstrap failed: %v", err)
 	}
 
@@ -139,8 +154,22 @@ func main() {
 		addr = ":8080"
 	}
 	log.Printf("server listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
+{{- if eq .Framework "fiber"}}
+	if err := router.Listen(addr); err != nil {
 		log.Fatal(err)
 	}
+{{- else if eq .Framework "gin"}}
+	if err := router.Run(addr); err != nil {
+		log.Fatal(err)
+	}
+{{- else if eq .Framework "echo"}}
+	if err := router.Start(addr); err != nil {
+		log.Fatal(err)
+	}
+{{- else}}
+	if err := http.ListenAndServe(addr, router); err != nil {
+		log.Fatal(err)
+	}
+{{- end}}
 }
 `

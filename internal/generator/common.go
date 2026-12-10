@@ -6,9 +6,10 @@ import (
 	"github.com/adamf0/vitru/internal/arch"
 )
 
-func generateCommon(w *Writer, spec arch.Spec, goModule string) error {
+func generateCommon(w *Writer, spec arch.Spec, goModule, httpFW string) error {
 	commonRel := spec.CommonRel()
 	commonImport := goModule + "/" + filepath.ToSlash(commonRel)
+	hs := resolveHTTPSpec(httpFW)
 
 	files := map[string]string{
 		filepath.Join(commonRel, "domain", "IDomainEvent.go"):     tmplCommonIDomainEvent,
@@ -33,8 +34,10 @@ func generateCommon(w *Writer, spec arch.Spec, goModule string) error {
 
 	data := struct {
 		CommonImport string
+		httpSpec
 	}{
 		CommonImport: commonImport,
+		httpSpec:     hs,
 	}
 
 	for rel, rawTmpl := range files {
@@ -228,10 +231,16 @@ func ParseUUID(s string) (string, error) {
 const tmplCommonHttpHelper = `package presentation
 
 import (
+{{- if eq .Framework "stdlib"}}
 	"encoding/json"
+{{- end}}
 	"errors"
 	"net/http"
 	"strings"
+
+{{- if ne .Framework "stdlib"}}
+	"{{.RouterImport}}"
+{{- end}}
 
 	commondomain "{{.CommonImport}}/domain"
 )
@@ -241,17 +250,7 @@ type ErrorResponse struct {
 	Description string ` + "`json:\"description\"`" + `
 }
 
-func WriteJSON(w http.ResponseWriter, status int, payload any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(payload)
-}
-
-func JsonUUID(w http.ResponseWriter, id string) {
-	WriteJSON(w, http.StatusOK, map[string]string{"uuid": id})
-}
-
-func HandleError(w http.ResponseWriter, err error) {
+func ErrorStatus(err error) (int, ErrorResponse) {
 	var derr commondomain.Error
 	if errors.As(err, &derr) {
 		status := http.StatusInternalServerError
@@ -265,14 +264,73 @@ func HandleError(w http.ResponseWriter, err error) {
 		case commondomain.Problem, commondomain.ErrorFailure:
 			status = http.StatusBadRequest
 		}
-		WriteJSON(w, status, ErrorResponse{Code: derr.Code, Description: derr.Description})
-		return
+		return status, ErrorResponse{Code: derr.Code, Description: derr.Description}
 	}
-	WriteJSON(w, http.StatusInternalServerError, ErrorResponse{
+	return http.StatusInternalServerError, ErrorResponse{
 		Code:        "InternalError",
 		Description: err.Error(),
-	})
+	}
 }
+
+{{- if eq .Framework "fiber"}}
+
+func WriteJSON(c *fiber.Ctx, status int, payload any) error {
+	return c.Status(status).JSON(payload)
+}
+
+func JsonUUID(c *fiber.Ctx, id string) error {
+	return c.Status(http.StatusOK).JSON(fiber.Map{"uuid": id})
+}
+
+func HandleError(c *fiber.Ctx, err error) error {
+	status, resp := ErrorStatus(err)
+	return c.Status(status).JSON(resp)
+}
+{{- else if eq .Framework "gin"}}
+
+func WriteJSON(c *gin.Context, status int, payload any) {
+	c.JSON(status, payload)
+}
+
+func JsonUUID(c *gin.Context, id string) {
+	c.JSON(http.StatusOK, gin.H{"uuid": id})
+}
+
+func HandleError(c *gin.Context, err error) {
+	status, resp := ErrorStatus(err)
+	c.JSON(status, resp)
+}
+{{- else if eq .Framework "echo"}}
+
+func WriteJSON(c echo.Context, status int, payload any) error {
+	return c.JSON(status, payload)
+}
+
+func JsonUUID(c echo.Context, id string) error {
+	return c.JSON(http.StatusOK, map[string]string{"uuid": id})
+}
+
+func HandleError(c echo.Context, err error) error {
+	status, resp := ErrorStatus(err)
+	return c.JSON(status, resp)
+}
+{{- else}}
+
+func WriteJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func JsonUUID(w http.ResponseWriter, id string) {
+	WriteJSON(w, http.StatusOK, map[string]string{"uuid": id})
+}
+
+func HandleError(w http.ResponseWriter, err error) {
+	status, resp := ErrorStatus(err)
+	WriteJSON(w, status, resp)
+}
+{{- end}}
 
 func ParseSearchFilters(raw string) []commondomain.SearchFilter {
 	var filters []commondomain.SearchFilter
@@ -430,13 +488,14 @@ const tmplMicrokernelCore = `package kernel
 
 import (
 	"fmt"
-	"net/http"
 	"sync"
+
+	"{{.RouterImport}}"
 )
 
 type Plugin interface {
 	Name() string
-	Register(mux *http.ServeMux) error
+	Register(router {{.RouterType}}) error
 }
 
 type Kernel struct {
@@ -454,14 +513,14 @@ func (k *Kernel) Use(p Plugin) {
 	k.plugins = append(k.plugins, p)
 }
 
-func (k *Kernel) Boot(mux *http.ServeMux) error {
+func (k *Kernel) Boot(router {{.RouterType}}) error {
 	k.mu.RLock()
 	list := make([]Plugin, len(k.plugins))
 	copy(list, k.plugins)
 	k.mu.RUnlock()
 
 	for _, p := range list {
-		if err := p.Register(mux); err != nil {
+		if err := p.Register(router); err != nil {
 			return fmt.Errorf("boot plugin %s: %w", p.Name(), err)
 		}
 	}

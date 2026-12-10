@@ -3,12 +3,14 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/adamf0/vitru/internal/arch"
 	"github.com/adamf0/vitru/internal/cli"
 	"github.com/adamf0/vitru/internal/config"
 	"github.com/adamf0/vitru/internal/generator"
+	"github.com/adamf0/vitru/internal/serve"
 )
 
 func main() {
@@ -16,6 +18,23 @@ func main() {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+func isInteractiveStdin() bool {
+	fi, err := os.Stdin.Stat()
+	return err == nil && (fi.Mode()&os.ModeCharDevice) != 0
+}
+
+func defaultProjectName(dir string) string {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "app"
+	}
+	base := generator.ToPkgName(filepath.Base(abs))
+	if base == "" {
+		return "app"
+	}
+	return base
 }
 
 func run(args []string) error {
@@ -36,17 +55,34 @@ func run(args []string) error {
 		return printStatus(opts.Dir)
 	}
 
-	if opts.Command != "" && opts.Command != "init" && opts.Command != "migrate" {
+	if opts.Command != "" && opts.Command != "init" && opts.Command != "migrate" && opts.Command != "update-crud" && opts.Command != "serve" {
 		return fmt.Errorf("unknown command %q; run `vitru --help` for usage", opts.Command)
 	}
 
 	if opts.Command == "init" {
-		if opts.Arch == "" {
-			return fmt.Errorf("usage: vitru init --arch=<arch> (valid: %s)", strings.Join(arch.ValidNames(), ", "))
+		needWizard := opts.Arch == "" || (opts.HTTP == "" && isInteractiveStdin())
+		if needWizard {
+			wRes, err := cli.RunInitWizard(os.Stdin, os.Stdout, cli.WizardInput{
+				Project:        opts.Project,
+				DefaultProject: defaultProjectName(opts.Dir),
+				Arch:           opts.Arch,
+				HTTP:           opts.HTTP,
+			})
+			if err != nil {
+				return err
+			}
+			opts.Project = wRes.Project
+			opts.Arch = wRes.Arch
+			opts.HTTP = wRes.HTTP
+		}
+		httpFW, err := config.NormalizeHTTPFramework(opts.HTTP)
+		if err != nil {
+			return err
 		}
 		rep, err := generator.InitProject(generator.InitOptions{
 			Dir:     opts.Dir,
 			Arch:    opts.Arch,
+			HTTP:    httpFW,
 			Project: opts.Project,
 			Force:   opts.Force,
 		})
@@ -54,6 +90,9 @@ func run(args []string) error {
 			return err
 		}
 		printReport(rep)
+		if httpFW != config.HTTPStdlib {
+			fmt.Printf("\nNext: run `go mod tidy` to download %s dependencies.\n", httpFW)
+		}
 		return nil
 	}
 
@@ -77,6 +116,29 @@ func run(args []string) error {
 		return nil
 	}
 
+	if opts.Command == "serve" {
+		return serve.Run(serve.Options{
+			Dir:    opts.Dir,
+			Module: opts.Module,
+			Addr:   opts.Addr,
+			Port:   opts.Port,
+		})
+	}
+
+	if opts.Command == "update-crud" {
+		rep, err := generator.UpdateCRUD(generator.UpdateCRUDOptions{
+			Dir:       opts.Dir,
+			Module:    opts.Module,
+			Domain:    opts.Domain,
+			Attribute: opts.Attribute,
+		})
+		if err != nil {
+			return err
+		}
+		printReport(rep)
+		return nil
+	}
+
 	createActions := 0
 	if opts.CreateDomain != "" {
 		createActions++
@@ -91,6 +153,9 @@ func run(args []string) error {
 		createActions++
 	}
 	if opts.CreateUsecase != "" {
+		createActions++
+	}
+	if opts.UpdateCRUD {
 		createActions++
 	}
 
@@ -114,12 +179,22 @@ func run(args []string) error {
 			Force:     opts.Force,
 		})
 	case createActions == 0 && opts.Arch != "":
+		httpFW, nerr := config.NormalizeHTTPFramework(opts.HTTP)
+		if nerr != nil {
+			return nerr
+		}
 		rep, err = generator.InitProject(generator.InitOptions{
 			Dir:     opts.Dir,
 			Arch:    opts.Arch,
+			HTTP:    httpFW,
 			Project: opts.Project,
 			Force:   opts.Force,
 		})
+		if err == nil && httpFW != config.HTTPStdlib {
+			printReport(rep)
+			fmt.Printf("\nNext: run `go mod tidy` to download %s dependencies.\n", httpFW)
+			return nil
+		}
 	case opts.CreateDomain != "":
 		rep, err = generator.CreateDomain(generator.DomainOptions{
 			Dir:       opts.Dir,
@@ -161,6 +236,13 @@ func run(args []string) error {
 			Domain: opts.Domain,
 			Type:   opts.UsecaseType,
 			Force:  opts.Force,
+		})
+	case opts.UpdateCRUD:
+		rep, err = generator.UpdateCRUD(generator.UpdateCRUDOptions{
+			Dir:       opts.Dir,
+			Module:    opts.Module,
+			Domain:    opts.Domain,
+			Attribute: opts.Attribute,
 		})
 	default:
 		return fmt.Errorf("no action specified; run `vitru --help` for usage")
@@ -216,6 +298,7 @@ func printStatus(dir string) error {
 	fmt.Printf("Project   : %s\n", cfg.Project)
 	fmt.Printf("Arch      : %s (topology=%s, style=%s, cqrs=%v, ddd=%v, event-driven=%v)\n",
 		strings.Join(cfg.Arch, ","), spec.Topology, spec.Style, spec.CQRS, spec.DDD, spec.EventDriven)
+	fmt.Printf("HTTP      : %s\n", cfg.HTTPFramework())
 	if len(cfg.Modules) == 0 {
 		fmt.Println("Modules   : (none)")
 		return nil
@@ -253,10 +336,15 @@ SUPPORTED ARCHITECTURES (--arch=<single> or --arch=a,b,c):
                vertical (vertical-slice, vsa), n-tier (ntier, layered), mvc
   Modifiers  : cqrs, ddd, event-driven (eda)
 
+SUPPORTED HTTP FRAMEWORKS (--http=<framework>):
+  stdlib (default, net/http) | fiber | gin | echo
+
 USAGE:
-  1. Initialize project & save architecture to .vitru.json:
-     vitru init --arch=modular,cqrs,ddd [--project=github.com/me/myapp] [--dir=./myapp]
-     (shorthand: vitru --arch=modular,cqrs,ddd)
+  1. Initialize project interactively (asks project, arch, and HTTP framework):
+     vitru init
+
+     Or non-interactively with flags:
+     vitru init --arch=modular,cqrs,ddd --http=fiber [--project=github.com/me/myapp] [--dir=./myapp]
 
   2. Scaffold module (empty skeleton, or full CRUD in one shot with --init=crud):
      vitru --module=jenisfile
@@ -271,18 +359,29 @@ USAGE:
   5. Create presentation (http, cmd, or http,cmd):
      vitru --module=jenisfile --create-presentation=http,cmd [--domain=JenisFile]
 
-  6. Create custom domain event or usecase:
+  6. Sync/update CRUD after editing domain (blocked automatically if CRUD files were modified):
+     vitru --module=jenisfile --update-crud
+     vitru update-crud --module=jenisfile
+
+  7. Create custom domain event or usecase:
      vitru --module=jenisfile --create-event=JenisFileArchived
      vitru --module=jenisfile --create-usecase=ApproveJenisFile --type=command
 
-  7. Migrate whole project to another architecture (with before/after .md tree preview):
+  8. Migrate whole project to another architecture (with before/after .md tree preview):
      vitru migrate --arch=modular,cqrs,ddd --preview [--out=migration-preview.md]
      vitru migrate --arch=modular,cqrs,ddd --apply
 
-  8. Inspect project state:
+  9. Run HTTP server (Laravel-style serve; works for stdlib, fiber, gin, echo & microservices):
+     vitru serve [--port=3000] [--addr=127.0.0.1] [--module=<service>]
+
+  10. Inspect project state:
      vitru status
 
 FLAGS:
+  --http=<fw>     HTTP framework: stdlib, fiber, gin, echo (alias: --framework)
+  --port=<num>    Server port for vitru serve (default: 8080)
+  --addr=<host>   Bind address/host for vitru serve (alias: --host, e.g. 127.0.0.1)
+  --update-crud   Regenerate CRUD from updated domain (only if CRUD files are untouched)
   --dir=<path>    Target project directory (default: .)
   --out=<file>    Preview markdown output path for migrate (default: migration-preview.md)
   --preview       Generate migration preview .md without changing project files

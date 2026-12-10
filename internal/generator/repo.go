@@ -158,6 +158,13 @@ func CreateRepo(opts RepoOptions) (*Report, error) {
 		Domain: domainName,
 		Init:   initMode,
 	})
+	if initMode == "crud" {
+		for _, rel := range append(append([]string(nil), w.Report.Created...), w.Report.Updated...) {
+			if sum, err := w.Checksum(rel); err == nil {
+				mod.SetCRUDChecksum(rel, sum)
+			}
+		}
+	}
 	if err := cfg.Save(opts.Dir); err != nil {
 		return nil, err
 	}

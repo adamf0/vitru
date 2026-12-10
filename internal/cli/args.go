@@ -10,6 +10,7 @@ import (
 type Options struct {
 	Command            string
 	Arch               string
+	HTTP               string
 	Project            string
 	Dir                string
 	Module             string
@@ -23,8 +24,11 @@ type Options struct {
 	Init               string
 	UsecaseType        string
 	Out                string
+	Port               string
+	Addr               string
 	Preview            bool
 	Apply              bool
+	UpdateCRUD         bool
 	Force              bool
 	Help               bool
 	Status             bool
@@ -57,6 +61,10 @@ func ParseArgs(args []string) (Options, error) {
 			opts.Apply = true
 			continue
 		}
+		if arg == "--update-crud" {
+			opts.UpdateCRUD = true
+			continue
+		}
 
 		// Bare subcommand like "init"
 		if !strings.HasPrefix(arg, "-") && !strings.Contains(arg, "=") {
@@ -81,6 +89,8 @@ func ParseArgs(args []string) (Options, error) {
 		switch normKey {
 		case "arch":
 			opts.Arch = val
+		case "http", "framework":
+			opts.HTTP = val
 		case "project":
 			opts.Project = val
 		case "dir":
@@ -107,6 +117,10 @@ func ParseArgs(args []string) (Options, error) {
 			opts.UsecaseType = val
 		case "out", "output":
 			opts.Out = val
+		case "port", "p":
+			opts.Port = val
+		case "addr", "host":
+			opts.Addr = val
 		default:
 			return opts, fmt.Errorf("unknown flag: %s", key)
 		}
