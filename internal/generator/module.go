@@ -11,10 +11,13 @@ import (
 )
 
 type ModuleOptions struct {
-	Dir    string
-	Module string
-	Arch   string // if provided and different from project arch, rejected with migrate command guidance
-	Force  bool
+	Dir       string
+	Module    string
+	Arch      string // if provided and different from project arch, rejected with migrate command guidance
+	Domain    string // optional domain name when Init == "crud" (defaults to PascalCase module name)
+	Attribute string // optional attributes when Init == "crud"
+	Init      string // "" (empty folder skeleton) or "crud" (full domain + repo + service/cqrs + http/cmd)
+	Force     bool
 }
 
 func archMismatchError(context string, currentArch, targetArch []string) error {
@@ -85,6 +88,58 @@ func InitModule(opts ModuleOptions) (*Report, error) {
 	modName, err := resolveModuleName(spec, opts.Module)
 	if err != nil {
 		return nil, err
+	}
+
+	initMode := strings.ToLower(strings.TrimSpace(opts.Init))
+	if initMode != "" && initMode != "crud" {
+		return nil, fmt.Errorf("unsupported --init value %q (supported: crud)", opts.Init)
+	}
+
+	if initMode == "crud" {
+		domainName := ToPascal(opts.Domain)
+		if domainName == "" {
+			domainName = ToPascal(modName)
+		}
+		combined := &Report{}
+
+		r1, err := CreateDomain(DomainOptions{
+			Dir:       opts.Dir,
+			Module:    modName,
+			Name:      domainName,
+			Attribute: opts.Attribute,
+			Force:     opts.Force,
+		})
+		if err != nil {
+			return nil, err
+		}
+		combined.Merge(r1)
+
+		r2, err := CreateRepo(RepoOptions{
+			Dir:    opts.Dir,
+			Module: modName,
+			Name:   domainName,
+			Domain: domainName,
+			Init:   "crud",
+			Force:  opts.Force,
+		})
+		if err != nil {
+			return nil, err
+		}
+		combined.Merge(r2)
+
+		r3, err := CreatePresentation(PresentationOptions{
+			Dir:    opts.Dir,
+			Module: modName,
+			Kinds:  "http,cmd",
+			Domain: domainName,
+			Force:  opts.Force,
+		})
+		if err != nil {
+			return nil, err
+		}
+		combined.Merge(r3)
+
+		return combined, nil
 	}
 
 	w, err := NewWriter(opts.Dir, opts.Force)

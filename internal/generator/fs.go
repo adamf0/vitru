@@ -17,6 +17,15 @@ type Report struct {
 	Skipped []string
 }
 
+func (r *Report) Merge(other *Report) {
+	if r == nil || other == nil {
+		return
+	}
+	r.Created = append(r.Created, other.Created...)
+	r.Updated = append(r.Updated, other.Updated...)
+	r.Skipped = append(r.Skipped, other.Skipped...)
+}
+
 type Writer struct {
 	Root   string
 	Force  bool
@@ -79,6 +88,9 @@ func (w *Writer) WriteFile(rel, content string, skipIfExists bool) error {
 	}
 	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
 		return err
+	}
+	if filepath.Base(full) != ".gitkeep" {
+		_ = os.Remove(filepath.Join(filepath.Dir(full), ".gitkeep"))
 	}
 
 	if exists {

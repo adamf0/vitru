@@ -313,7 +313,7 @@ func Module{{.Domain}}(mux *http.ServeMux) {
 }
 
 func Create{{.Domain}}HandlerFunc(w http.ResponseWriter, r *http.Request) {
-	p, err := decode{{.Domain}}Payload(r)
+	{{if .Attrs}}p{{else}}_{{end}}, err := decode{{.Domain}}Payload(r)
 	if err != nil {
 		commonpres.HandleError(w, commondomain.ValidationError("{{.Domain}}.Payload", err.Error()))
 		return
@@ -332,7 +332,7 @@ func Create{{.Domain}}HandlerFunc(w http.ResponseWriter, r *http.Request) {
 }
 
 func Update{{.Domain}}HandlerFunc(w http.ResponseWriter, r *http.Request) {
-	p, err := decode{{.Domain}}Payload(r)
+	{{if .Attrs}}p{{else}}_{{end}}, err := decode{{.Domain}}Payload(r)
 	if err != nil {
 		commonpres.HandleError(w, commondomain.ValidationError("{{.Domain}}.Payload", err.Error()))
 		return
@@ -405,7 +405,7 @@ func Module{{.Domain}}(mux *http.ServeMux, repo port.I{{.RepoBase}}Repository) {
 	svc := app.New{{.Domain}}Service(repo)
 
 	mux.HandleFunc("POST /{{.Route}}", func(w http.ResponseWriter, r *http.Request) {
-		p, err := decode{{.Domain}}Payload(r)
+		{{if .Attrs}}p{{else}}_{{end}}, err := decode{{.Domain}}Payload(r)
 		if err != nil {
 			commonpres.HandleError(w, commondomain.ValidationError("{{.Domain}}.Payload", err.Error()))
 			return
@@ -419,7 +419,7 @@ func Module{{.Domain}}(mux *http.ServeMux, repo port.I{{.RepoBase}}Repository) {
 	})
 
 	mux.HandleFunc("PUT /{{.Route}}/{uuid}", func(w http.ResponseWriter, r *http.Request) {
-		p, err := decode{{.Domain}}Payload(r)
+		{{if .Attrs}}p{{else}}_{{end}}, err := decode{{.Domain}}Payload(r)
 		if err != nil {
 			commonpres.HandleError(w, commondomain.ValidationError("{{.Domain}}.Payload", err.Error()))
 			return

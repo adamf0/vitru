@@ -139,11 +139,21 @@ func TestCLI_EndToEnd_ArchMismatchAndMigratePreviewApply(t *testing.T) {
 		return string(out)
 	}
 
-	// 1. Init with mvc
+	// 1. Init with mvc and scaffold a full CRUD module in one command (`--module=account --init=crud`)
 	runOK("init", "--arch=mvc", "--project=example.com/shop")
-	runOK("--create-domain", "Product", "attribute=nama:string,harga:int")
-	runOK("--create-repo=Product", "--domain=Product", "--init=crud")
-	runOK("--create-presentation=http,cmd")
+	runOK("--module=account", "--init=crud")
+	for _, rel := range []string{
+		"internal/account/models/Account.go",
+		"internal/account/services/AccountService.go",
+		"internal/account/repositories/AccountRepository.go",
+		"internal/account/controllers/http/Http.go",
+		"internal/account/controllers/cmd/Cmd.go",
+		"cmd/account/main.go",
+	} {
+		if _, err := os.Stat(filepath.Join(projDir, rel)); err != nil {
+			t.Fatalf("expected %s from `--module=account --init=crud`: %v", rel, err)
+		}
+	}
 
 	// 2. Attempting to create a module with a different --arch=modular MUST fail with migrate guidance
 	cmd := exec.Command(binPath, "--module=jenisfile", "--arch=modular")
@@ -169,21 +179,21 @@ func TestCLI_EndToEnd_ArchMismatchAndMigratePreviewApply(t *testing.T) {
 		t.Fatalf("missing migration-preview.md: %v", err)
 	}
 	md := string(mdRaw)
-	for _, want := range []string{"## Sebelum (`mvc`)", "## Sesudah (`modular`)", "internal/", "modules/", "Product.go"} {
+	for _, want := range []string{"## Sebelum (`mvc`)", "## Sesudah (`modular`)", "internal/", "modules/", "Account.go"} {
 		if !strings.Contains(md, want) {
 			t.Fatalf("migration-preview.md missing %q:\n%s", want, md)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(projDir, "internal/models/Product.go")); err != nil {
+	if _, err := os.Stat(filepath.Join(projDir, "internal/account/models/Account.go")); err != nil {
 		t.Fatalf("preview mode should not modify existing files: %v", err)
 	}
 
 	// 4. Apply migration -> migrates whole project to modular and builds/tests cleanly
 	runOK("migrate", "--arch=modular", "--apply")
-	if _, err := os.Stat(filepath.Join(projDir, "modules/product/domain/Product.go")); err != nil {
+	if _, err := os.Stat(filepath.Join(projDir, "modules/account/domain/Account.go")); err != nil {
 		t.Fatalf("expected migrated modular domain file: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(projDir, "internal/models/Product.go")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(projDir, "internal/account/models/Account.go")); !os.IsNotExist(err) {
 		t.Fatalf("expected old mvc file to be removed")
 	}
 

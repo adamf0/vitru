@@ -95,12 +95,17 @@ vitru init --arch=modular,cqrs,ddd --project=UnpakSiamida
 
 Perintah `init` menyimpan arsitektur pilihan ke `.vitru.json` dan membuat file dasar (`go.mod`, `common/`, `app/bootstrap.go`, `main.go`).
 
-### 2. Membuat Kerangka Module (`--module=...`)
+### 2. Membuat Module (`--module=...`)
 
-Setelah `init`, kamu bisa langsung membuat kerangka folder module sesuai arsitektur yang tersimpan di `.vitru.json`:
+Setelah `init`, kamu bisa membuat **kerangka folder kosong** atau langsung **full CRUD module** dalam 1 perintah:
 
 ```bash
+# Kerangka folder kosong sesuai arsitektur di .vitru.json
 vitru --module=jenisfile
+
+# Langsung generate full CRUD (domain + repo + service/CQRS + http & cmd + test) dalam 1 perintah
+vitru --module=account --init=crud
+vitru --module=account --init=crud attribute=nama:string,email:string
 ```
 
 > **Konsistensi arsitektur:** Satu project hanya menggunakan satu arsitektur di `.vitru.json`. Jika kamu mencoba menjalankan `--module=jenisfile --arch=modular` pada project yang di-init dengan `mvc`, `vitru` akan menolak dan menyarankan perintah migrasi arsitektur keseluruhan (`vitru migrate`).

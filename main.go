@@ -105,10 +105,13 @@ func run(args []string) error {
 	switch {
 	case createActions == 0 && opts.Module != "":
 		rep, err = generator.InitModule(generator.ModuleOptions{
-			Dir:    opts.Dir,
-			Module: opts.Module,
-			Arch:   opts.Arch,
-			Force:  opts.Force,
+			Dir:       opts.Dir,
+			Module:    opts.Module,
+			Arch:      opts.Arch,
+			Domain:    opts.Domain,
+			Attribute: opts.Attribute,
+			Init:      opts.Init,
+			Force:     opts.Force,
 		})
 	case createActions == 0 && opts.Arch != "":
 		rep, err = generator.InitProject(generator.InitOptions{
@@ -255,8 +258,9 @@ USAGE:
      vitru init --arch=modular,cqrs,ddd [--project=github.com/me/myapp] [--dir=./myapp]
      (shorthand: vitru --arch=modular,cqrs,ddd)
 
-  2. Scaffold module folder skeleton (uses saved project architecture):
+  2. Scaffold module (empty skeleton, or full CRUD in one shot with --init=crud):
      vitru --module=jenisfile
+     vitru --module=account --init=crud [attribute=nama:string,email:string]
 
   3. Create domain (+ events & domain test):
      vitru --module=jenisfile --create-domain JenisFile attribute=nama:string,ukuran:int
