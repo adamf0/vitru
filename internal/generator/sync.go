@@ -89,6 +89,32 @@ func SyncProject(opts SyncOptions) (*SyncResult, error) {
 		return nil, err
 	}
 
+	syncedCfg, res := syncConfigInMemory(absDir, cfg, spec)
+	if res.Changed {
+		if err := syncedCfg.Save(absDir); err != nil {
+			return nil, err
+		}
+	}
+
+	// Keep generated Swagger artifacts fresh when Swagger is already enabled,
+	// without touching app/bootstrap.go or any user-edited source files.
+	if syncedCfg.Swagger && (res.Changed || swaggerSpecMissing(absDir, syncedCfg, spec, opts.Module)) {
+		w, err := NewWriter(absDir, true)
+		if err != nil {
+			return nil, err
+		}
+		if err := writeSwaggerArtifacts(w, syncedCfg, spec, opts.Module); err != nil {
+			return nil, err
+		}
+		res.SwaggerRefreshed = true
+	}
+
+	return res, nil
+}
+
+// syncConfigInMemory scans architecture layer folders read-only and returns an updated
+// ProjectConfig copy without writing .vitru.json to disk.
+func syncConfigInMemory(absDir string, cfg *config.ProjectConfig, spec arch.Spec) (*config.ProjectConfig, *SyncResult) {
 	res := &SyncResult{}
 	existingByName := make(map[string]config.ModuleSpec, len(cfg.Modules))
 	var orderedNames []string
@@ -134,28 +160,14 @@ func SyncProject(opts SyncOptions) (*SyncResult, error) {
 		syncedModules = append(syncedModules, next)
 	}
 
+	outCfg := *cfg
 	if !modulesEqual(cfg.Modules, syncedModules) {
-		cfg.Modules = syncedModules
+		outCfg.Modules = syncedModules
 		res.Changed = true
-		if err := cfg.Save(absDir); err != nil {
-			return nil, err
-		}
+	} else {
+		outCfg.Modules = append([]config.ModuleSpec(nil), cfg.Modules...)
 	}
-
-	// Keep generated Swagger artifacts fresh when Swagger is already enabled,
-	// without touching app/bootstrap.go or any user-edited source files.
-	if cfg.Swagger && (res.Changed || swaggerSpecMissing(absDir, cfg, spec, opts.Module)) {
-		w, err := NewWriter(absDir, true)
-		if err != nil {
-			return nil, err
-		}
-		if err := writeSwaggerArtifacts(w, cfg, spec, opts.Module); err != nil {
-			return nil, err
-		}
-		res.SwaggerRefreshed = true
-	}
-
-	return res, nil
+	return &outCfg, res
 }
 
 func swaggerSpecMissing(absDir string, cfg *config.ProjectConfig, spec arch.Spec, onlyModule string) bool {

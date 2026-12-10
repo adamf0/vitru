@@ -367,16 +367,19 @@ func printSyncResult(res *generator.SyncResult) {
 func printMigrateResult(res *generator.MigrateResult) {
 	fromStr := strings.Join(res.FromArch, ",")
 	toStr := strings.Join(res.ToArch, ",")
+	for _, w := range res.Warnings {
+		fmt.Fprintf(os.Stderr, "  WARN    %s\n", w)
+	}
 	if res.Applied {
 		fmt.Printf("Migrated architecture: %s -> %s\n", fromStr, toStr)
-		fmt.Printf("  Added: %d | Removed: %d | Regenerated: %d | Preserved: %d\n",
-			len(res.Added), len(res.Removed), len(res.Regenerated), len(res.Preserved))
+		fmt.Printf("  Migrated: %d | Added: %d | Removed: %d | Regenerated: %d | Preserved: %d\n",
+			len(res.Migrated), len(res.Added), len(res.Removed), len(res.Regenerated), len(res.Preserved))
 		fmt.Printf("  Report saved: %s\n", res.PreviewFile)
 		return
 	}
 	fmt.Printf("Migration preview generated: %s (%s -> %s)\n", res.PreviewFile, fromStr, toStr)
-	fmt.Printf("  Added: %d | Removed: %d | Regenerated: %d | Preserved: %d\n",
-		len(res.Added), len(res.Removed), len(res.Regenerated), len(res.Preserved))
+	fmt.Printf("  Migrated: %d | Added: %d | Removed: %d | Regenerated: %d | Preserved: %d\n",
+		len(res.Migrated), len(res.Added), len(res.Removed), len(res.Regenerated), len(res.Preserved))
 	fmt.Printf("  Review %s, then run:\n    vitru migrate --arch=%s --apply\n", res.PreviewFile, toStr)
 }
 

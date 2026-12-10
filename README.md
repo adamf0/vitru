@@ -380,12 +380,15 @@ vitru migrate --arch=modular,cqrs,ddd --apply
 ```
 
 Cara kerja `vitru migrate`:
-1. Mensimulasikan project target di direktori staging temporer terlebih dahulu menggunakan metadata `.vitru.json` (sehingga tree preview 100% akurat dan proses `--apply` aman dari kegagalan parsial).
-2. Menulis file Markdown (`migration-preview.md`) berisi:
-   - Ringkasan jumlah file **Added**, **Removed**, **Regenerated**, dan **Preserved**
+1. Menyinkronkan kode manual terbaru di memori (tanpa mengubah file saat `--preview`) dan membandingkan file yang ada dengan *baseline* arsitektur lama untuk membedakan mana **kode buatan/editan manual kamu** dan mana **boilerplate bawaan Vitru yang belum tersentuh**.
+2. Mensimulasikan project target di direktori staging temporer:
+   - Seluruh **kode buatan/editan manual kamu** (domain dengan field/method kustom, file model/helper tambahan, custom repository/query DB, custom service, custom HTTP routes, custom `app/bootstrap.go`, hingga package non-Vitru seperti `internal/database/`) **tidak di-drop** — semuanya **dipindah dan diformat ulang via Go AST** (`package`, `import` path, *self-import collapse*, *split-package qualification*, dan selector simbol disesuaikan ke arsitektur target, termasuk komentar kode kamu).
+   - File boilerplate bawaan yang belum pernah kamu ubah di-upgrade ke struktur arsitektur target.
+3. Menulis file Markdown (`migration-preview.md`) berisi:
+   - Ringkasan jumlah file **Migrated (Dipindah & Diformat Ulang)**, **Added**, **Removed**, **Regenerated**, dan **Preserved**
    - **ASCII tree lengkap Sebelum** dan **Sesudah**
-   - Daftar detail tiap file per kategori
-3. Saat `--apply`: menghapus file managed lama, menulis struktur arsitektur baru, memperbarui `.vitru.json`, serta **mempertahankan** pilihan HTTP framework (`--http`), `go.mod`, `.git/`, `README.md`, `.env`, dan file kustom di luar folder arsitektur.
+   - Pemetaan eksplisit `asal -> tujuan` untuk setiap file kode kamu yang dimigrasikan
+4. Saat `--apply`: menerapkan hasil migrasi dari staging ke project, menghapus boilerplate lama yang sudah usang, memperbarui `.vitru.json`, serta mempertahankan pilihan HTTP framework (`--http`), Swagger (`--swagger`), `go.mod`, `.git/`, `README.md`, dan `.env`.
 
 ### 9. `vitru swagger` — Generate OpenAPI 3.0 & Swagger UI
 
